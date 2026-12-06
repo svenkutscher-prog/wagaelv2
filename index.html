@@ -159,6 +159,13 @@
       <span id="lastPoll" class="hidden text-xs sm:text-sm opacity-70 whitespace-nowrap tabular-nums"></span>
       <span id="autoBadge" class="badge badge-ghost badge-sm sm:badge-md">Automatik …</span>
       <select id="theme" class="select select-sm w-32" title="Design"></select>
+      <div id="linksBox" class="hidden dropdown dropdown-end">
+        <div tabindex="0" role="button" class="btn btn-sm btn-ghost btn-circle" title="Links &amp; Verwaltung" aria-label="Links &amp; Verwaltung">🔗</div>
+        <div tabindex="0" class="dropdown-content z-40 menu bg-base-200 rounded-box w-72 p-3 shadow mt-2 gap-1 max-h-[70vh] overflow-y-auto flex-nowrap">
+          <div class="text-xs opacity-70 px-1">Links &amp; Verwaltung</div>
+          <div id="linksList" class="flex flex-col gap-1"></div>
+        </div>
+      </div>
       <div id="userBox" class="hidden dropdown dropdown-end">
         <div tabindex="0" role="button" class="btn btn-sm btn-ghost btn-circle" title="Konto">👤</div>
         <div tabindex="0" class="dropdown-content z-40 menu bg-base-200 rounded-box w-64 p-3 shadow mt-2 gap-2">
@@ -807,7 +814,7 @@
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-11-23d";
+  const APP_VERSION = "2026-12-06a";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -4638,6 +4645,25 @@
   }
 
   // ---------- Login (Supabase Auth, E-Mail-Link oder Code) ----------
+  // ---------- Links & Verwaltung: Tabelle hp_links (07_links.sql), Pflege im Supabase Table Editor ----------
+  async function loadLinks() {
+    const box = $("linksList"); if (!box) return;
+    try {
+      const rows = await rest("hp_links?select=title,url,category,sort&order=category.asc.nullslast,sort.asc");
+      if (!rows.length) { box.innerHTML = '<div class="text-sm opacity-60 px-1">Noch keine Links – Tabelle hp_links pflegen.</div>'; return; }
+      const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      let cat = null, h = "";
+      rows.forEach((r) => {
+        if (!/^https?:\/\//i.test(r.url || "")) return;
+        if ((r.category || "") !== cat) { cat = r.category || ""; if (cat) h += `<div class="text-xs opacity-60 px-1 pt-2">${esc(cat)}</div>`; }
+        h += `<a class="btn btn-sm btn-ghost justify-start font-normal text-left h-auto py-1.5 whitespace-normal" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)} <span class="opacity-50">↗</span></a>`;
+      });
+      box.innerHTML = h || '<div class="text-sm opacity-60 px-1">Keine gültigen Links.</div>';
+    } catch (e) {
+      box.innerHTML = '<div class="text-sm opacity-60 px-1">Tabelle hp_links fehlt – 07_links.sql ausführen.</div>';
+    }
+  }
+
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   let loggedIn = false;
 
@@ -4659,11 +4685,13 @@
     $("autoBadge").classList.toggle("hidden", !loggedIn);
     if (!loggedIn) $("lastPoll").classList.add("hidden");
     $("userBox").classList.toggle("hidden", !loggedIn);
+    $("linksBox").classList.toggle("hidden", !loggedIn);
     if (!loggedIn) return;
     $("userEmail").textContent = session.user?.email || "";
     $("userEmail").title = "WAGAEL Version " + APP_VERSION;
     erFlush();
     if (!was) {
+      loadLinks();
       await loadData();
       // Freischaltung prüfen: angemeldet, aber RLS liefert nichts
       try { const t = await rest("snapshots?select=id&limit=1"); $("noAccess").classList.toggle("hidden", t.length > 0); } catch (e) {}
