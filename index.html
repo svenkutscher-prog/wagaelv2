@@ -15,6 +15,14 @@
   .dx { font-size: .8125rem; opacity: .7; }
   .ctitle { font-size: .8125rem; opacity: .75; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
   /* Reiter Solar: Monatsleiste */
+  /* Reiter Langzeit */
+  .lz-k { text-align: left; border-radius: 1rem; padding: .8rem .95rem; background: var(--color-base-200); border: 2px solid transparent; display: flex; flex-direction: column; gap: .1rem; cursor: pointer; color: inherit; min-width: 0; }
+  .lz-k:hover { border-color: color-mix(in oklab, currentColor 20%, transparent); }
+  .lz-k.on { border-color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 12%, var(--color-base-200)); }
+  .lz-k .v { font-size: 1.4rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .lz-nr { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #EDA100; color: #1b1300; font-size: .7rem; font-weight: 700; }
+  .lz-m { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) 4rem; gap: .75rem; align-items: center; font-variant-numeric: tabular-nums; }
+  .lz-b { display: flex; align-items: center; gap: 2px; height: 18px; } .lz-b i { display: block; height: 100%; } .lz-b i:first-child { border-radius: 4px 0 0 4px; }
   .so-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; gap: .25rem; height: 205px; border-bottom: 1px solid color-mix(in oklab, currentColor 15%, transparent); padding-bottom: .4rem; }
   .so-mb { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .25rem; height: 100%; font-size: .75rem; opacity: .7; cursor: pointer; background: transparent; border: 0; padding: 0; color: inherit; min-width: 0; }
   .so-mb .so-pair { display: flex; align-items: flex-end; gap: 3px; }
@@ -128,7 +136,7 @@
 <dialog id="anDlg" class="modal">
   <div class="modal-box max-w-lg">
     <div class="flex items-center justify-between mb-1"><h3 class="font-bold text-lg">⚙️ Anzeige anpassen</h3><form method="dialog"><button class="btn btn-ghost btn-sm btn-square" aria-label="Schließen">✕</button></form></div>
-    <p class="text-sm opacity-70 mb-2">Ausgeblendetes wird nicht gelöscht – jederzeit wieder einschaltbar. Gilt auf allen Geräten. Ausgeblendete Reiter Solar, Klima und Optimierung werden auch nicht mehr geladen.</p>
+    <p class="text-sm opacity-70 mb-2">Ausgeblendetes wird nicht gelöscht – jederzeit wieder einschaltbar. Gilt auf allen Geräten. Ausgeblendete Reiter Langzeit, Solar, Klima und Optimierung werden auch nicht mehr geladen.</p>
     <div id="anList"></div>
     <div class="flex items-center justify-between mt-3"><button id="anReset" class="btn btn-sm">Alles einblenden</button><span id="anCnt" class="text-sm opacity-70"></span></div>
     <div id="anMsg" class="text-xs mt-2"></div>
@@ -144,6 +152,7 @@
     <nav role="tablist" class="tabs tabs-box tabs-sm sm:tabs-md order-last w-full overflow-x-auto flex-nowrap lg:order-none lg:w-auto lg:mx-auto" id="tabs">
       <a role="tab" class="tab whitespace-nowrap" data-tab="overview">Übersicht</a>
       <a role="tab" class="tab whitespace-nowrap" data-tab="history">Verlauf</a>
+      <a role="tab" class="tab whitespace-nowrap" data-tab="lang">Langzeit</a>
       <a role="tab" class="tab whitespace-nowrap" data-tab="day">Tagesablauf</a>
       <a role="tab" class="tab whitespace-nowrap" data-tab="solar">Solar</a>
       <a role="tab" class="tab whitespace-nowrap" data-tab="klima">Klima</a>
@@ -374,6 +383,34 @@
         <tbody id="energy"><tr><td colspan="7" class="empty">Lade …</td></tr></tbody>
       </table></div></div></div>
   </div>
+</section>
+
+<!-- ===================== LANGZEIT ===================== -->
+<section data-panel="lang" class="space-y-4 lg:space-y-6 hidden">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div><div class="font-semibold">📈 Wird die Wärmepumpe besser?</div><div class="text-sm opacity-70" id="lzStand">Lade …</div></div>
+    <div class="flex flex-wrap gap-2" id="lzRanges">
+      <button data-r="42" class="btn btn-sm on">6 Wochen</button>
+      <button data-r="91" class="btn btn-sm">3 Monate</button>
+      <button data-r="0" class="btn btn-sm">Alles</button>
+    </div>
+  </div>
+  <div id="lzTiles" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+  <div class="card bg-base-200"><div class="card-body p-4 gap-2">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div><h2 class="card-title text-base" id="lzTitle"></h2><div class="text-sm opacity-70" id="lzSub"></div></div>
+      <span id="lzPill" class="so-pill font-semibold"></span>
+    </div>
+    <div class="chart chart-lg"><canvas id="cLang"></canvas></div>
+    <div id="lzLeg" class="text-xs opacity-70"></div>
+    <div id="lzMarks" class="text-sm space-y-1"></div>
+  </div></div>
+  <div class="card bg-base-200"><div class="card-body p-4 gap-3">
+    <div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="card-title text-base" id="lzMonTitle">Strom pro Monat</h2>
+      <div class="text-xs opacity-80" id="lzMonLeg"></div></div>
+    <div id="lzMon" class="space-y-2"></div>
+    <div id="lzNote" class="text-xs opacity-70"></div>
+  </div></div>
 </section>
 
 <!-- ===================== TAGESABLAUF ===================== -->
@@ -814,7 +851,7 @@
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-12-06a";
+  const APP_VERSION = "2026-12-16a";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -2740,6 +2777,144 @@
     loadSim().catch(err => logError("loadSim: " + err.message, "laden"));
     loadModule().catch(err => logError("loadModule: " + err.message, "laden")); });
 
+  // ---------- 📈 Langzeit: Trend der Wärmepumpe (Tabelle hp_tag, eine Zeile pro Tag, 41_langzeit.sql) ----------
+  // Bis 120 Tage: dünne Linie = Tag, dicke Linie = Mittel aus 7 Tagen. Darüber: dünn = Woche, dick = Mittel aus 4 Wochen.
+  // Gezählt werden nur Tage mit mindestens 20 Std. Messdaten. Urteil = Anfang gegen Ende des Zeitraums, ab 5 % Unterschied (Heizstab 20 %).
+  const LZ_STD = 20, LZ_HS = "#EDA100";
+  let lzRows = [], lzLog = [], lzRange = 42, lzMet = "grad";
+  const lzSum = (a, f) => a.reduce((s2, x) => s2 + (f(x) ?? 0), 0);
+  // calc(Tage) → Wert für ein Fenster; gut: -1 = weniger ist besser, 0 = hängt am Wetter
+  const LZ_MET = {
+    grad: { name: "Strom je Grad Kälte", d: 2, u: "kWh", gut: -1, titel: "Wie sparsam heizt sie? (Wetter weitgehend herausgerechnet)",
+      sub: "Heizstrom pro Tag für jedes Grad, das es draußen kälter ist als 20 °C. Sinkt die Kurve, heizt sie sparsamer.",
+      ok: (x) => x.aussen != null && x.aussen < 15, calc: (a) => lzSum(a, x => x.heiz) / lzSum(a, x => 20 - x.aussen) },
+    tag: { name: "Strom pro Tag", d: 1, u: "kWh", gut: 0, titel: "Wie viel Strom braucht sie pro Tag?", sub: "Heizen, Warmwasser und Heizstab zusammen. Hängt stark vom Wetter ab.",
+      calc: (a) => lzSum(a, x => x.ges) / a.length },
+    hs: { name: "Heizstab pro Woche", d: 1, u: "kWh", gut: -1, minW: 14, ab: 20, voll: 0.85, roh: false, titel: "Wie viel Strom braucht der Heizstab?", sub: "Geschätzt: Laufzeit × Heizstab-Leistung aus den Stammdaten (sonst 3 kW).",
+      calc: (a) => lzSum(a, x => x.hs) / a.length * 7 },
+    starts: { name: "Heizläufe pro Tag", d: 0, u: "", gut: 0, titel: "Wie oft springt sie zum Heizen an?", sub: "Läufe ab 4 Minuten. Weniger und längere Läufe schonen den Verdichter, die Zahl ändert sich aber auch mit dem Wetter.",
+      calc: (a) => lzSum(a, x => x.starts) / a.length },
+    sonne: { name: "Anteil Sonne", d: 0, u: "%", gut: 0, titel: "Wie viel läuft mit Sonne?", sub: "Anteil des Wärmepumpen-Stroms aus PV und Akku. Im Sommer naturgemäß höher.",
+      ok: (x) => x.von > 0, calc: (a) => lzSum(a, x => x.sonne) / lzSum(a, x => x.von) * 100 },
+  };
+  // Wert über die w Tage bis einschließlich Index i; nur wenn mindestens die Hälfte brauchbar ist
+  function lzWert(m, i, w) {
+    const a = lzRows.slice(Math.max(0, i - w + 1), i + 1).filter(x => x.gut && (!m.ok || m.ok(x)));
+    return a.length && a.length >= w * (m.voll ?? 0.5) ? m.calc(a) : null;
+  }
+  function lzFenster() {
+    const n = lzRows.length, len = lzRange ? Math.min(lzRange, n) : n, woche = len > 120;
+    return { n, len, von: n - len, woche, step: woche ? 7 : 1, w: woche ? 28 : 7 };
+  }
+  function lzUrteil(m) {
+    const F = lzFenster(), w = Math.max(F.w, m.minW || 0), jetzt = lzWert(m, F.n - 1, w);
+    if (F.len < 2 * w) return { jetzt, txt: "noch zu wenig Daten", q: null };
+    const alt = lzWert(m, F.von + w - 1, w);
+    if (alt == null || jetzt == null) return { jetzt, txt: "kein Vergleich möglich", q: null };
+    const diff = jetzt - alt, pc = alt > 0.05 ? diff / alt * 100 : null;
+    const gleich = m.u === "%" ? Math.abs(diff) < 2 : pc == null ? Math.abs(diff) < 0.5 : Math.abs(pc) < (m.ab ?? 5);
+    if (gleich) return { jetzt, txt: "▶ etwa gleich", q: 0 };
+    const v = `${diff > 0 ? "▲ +" : "▼ −"}${m.u === "%" ? fmt(Math.abs(diff), 0) + " Punkte" : pc == null ? fmt(Math.abs(diff), m.d) + " " + m.u : fmt(Math.abs(pc), 0) + " %"}`;
+    return { jetzt, txt: v, q: m.gut ? (Math.sign(diff) === m.gut ? 1 : -1) : 0 };
+  }
+  // Einstellungsänderungen im Zeitraum; was sich ständig von selbst ändert (über 6 Mal und öfter als alle 3 Tage), bleibt draußen
+  function lzAenderungen(F) {
+    const je = {};
+    const log = lzLog.filter(x => x.setting !== "Start" && x.old_value != null && valDE(x.old_value) !== valDE(x.new_value));
+    log.forEach(x => { (je[x.setting] ??= []).push(new Date(x.ts).getTime()); });
+    const staendig = (k) => { const a = je[k]; return a.length > 6 && a.length > ((a[a.length - 1] - a[0]) / 864e5 + 1) / 3; };
+    const idx = Object.fromEntries(lzRows.map((x, i) => [x.tag, i])), out = new Map();
+    log.filter(x => !staendig(x.setting)).forEach(x => {
+      const i = idx[new Date(x.ts).toLocaleDateString("sv-SE")]; if (i == null || i < F.von) return;
+      if (!out.has(i)) out.set(i, new Map());
+      const d = out.get(i), o = d.get(x.setting); d.set(x.setting, { alt: o ? o.alt : x.old_value, neu: x.new_value });
+    });
+    return [...out].map(([i, d]) => ({ i, l: [...d].filter(([, v]) => valDE(v.alt) !== valDE(v.neu)) })).filter(x => x.l.length).sort((a, b) => a.i - b.i);
+  }
+  const lzTag = (t, jahr) => new Date(t + "T12:00:00").toLocaleDateString("de-DE", { day: "numeric", month: "short", ...(jahr ? { year: "2-digit" } : {}) });
+
+  async function loadLang() {
+    let roh;
+    try { roh = await restAll("hp_tag?select=tag,std,aussen,heiz_kwh,ww_kwh,hs_kwh,hs_laeufe,starts,lauf_min,sonne_kwh,sonne_von_kwh&order=tag.asc"); }
+    catch (e) {
+      if (!/404|42P01|PGRST205/.test(e.message)) throw new Error("Langzeit: " + e.message);
+      lzLeer("Noch nicht eingerichtet – 41_langzeit.sql ausführen."); return;
+    }
+    if (!roh.length) { lzLeer("Noch keine Tage gerechnet – im SQL Editor: select hp_tag_nachholen();"); return; }
+    lzLog = await restAll("hp_settings_log?select=ts,setting,old_value,new_value&order=ts.asc,id.asc").catch(() => []);
+    // lückenlose Tagesliste, damit die Zeitachse stimmt
+    const by = Object.fromEntries(roh.map(x => [x.tag, x])), z = (v) => v == null ? null : Number(v);
+    lzRows = [];
+    for (let d = new Date(roh[0].tag + "T12:00:00"), e = new Date(roh[roh.length - 1].tag + "T12:00:00"); d <= e; d.setDate(d.getDate() + 1)) {
+      const tag = d.toLocaleDateString("sv-SE"), x = by[tag] || {};
+      const heiz = z(x.heiz_kwh), ww = z(x.ww_kwh), hs = z(x.hs_kwh);
+      lzRows.push({ tag, std: z(x.std) ?? 0, aussen: z(x.aussen), heiz, ww, hs, ges: heiz == null ? null : heiz + (ww ?? 0) + (hs ?? 0), hsN: z(x.hs_laeufe) ?? 0,
+        starts: z(x.starts), lauf: z(x.lauf_min), sonne: z(x.sonne_kwh), von: z(x.sonne_von_kwh), gut: (z(x.std) ?? 0) >= LZ_STD && heiz != null });
+    }
+    drawLang();
+  }
+  function lzLeer(t) {
+    lzRows = []; $("lzStand").textContent = t;
+    ["lzTiles", "lzMarks", "lzMon", "lzNote", "lzLeg", "lzMonLeg", "lzTitle", "lzSub", "lzPill"].forEach(i => { $(i).innerHTML = ""; });
+    if (charts.cLang) { charts.cLang.destroy(); delete charts.cLang; }
+  }
+  function drawLang() {
+    if (!lzRows.length) return;
+    const F = lzFenster(), m = LZ_MET[lzMet], letzter = lzRows[F.n - 1], alter = (Date.now() - new Date(letzter.tag + "T12:00:00")) / 864e5;
+    const wert = (v, k) => v == null || !isFinite(v) ? "–" : fmt(v, k.d) + (k.u ? " " + k.u : "");
+    $("lzStand").innerHTML = `${F.n} ${F.n === 1 ? "Tag" : "Tage"}, ${lzTag(lzRows[0].tag, true)} bis ${lzTag(letzter.tag, true)} · Kachel antippen = Kurve wechseln${alter > 2.6 ? ` · <span class="warn">⚠️ seit ${lzTag(letzter.tag)} nicht mehr nachgerechnet</span>` : ""}`;
+    document.querySelectorAll("#lzRanges [data-r]").forEach(b => b.classList.toggle("on", +b.dataset.r === lzRange));
+
+    $("lzTiles").innerHTML = Object.entries(LZ_MET).map(([k, x]) => { const u = lzUrteil(x);
+      return `<button type="button" class="lz-k${k === lzMet ? " on" : ""}" data-m="${k}" aria-pressed="${k === lzMet}"><span class="text-xs opacity-75">${x.name}</span><span class="v">${wert(u.jetzt, x)}</span>
+        <span class="text-xs font-semibold ${u.q > 0 ? "ok" : u.q < 0 ? "err" : "opacity-70"}">${u.txt}</span></button>`; }).join("");
+
+    const U = lzUrteil(m), pill = $("lzPill");
+    $("lzTitle").textContent = m.titel; $("lzSub").textContent = m.sub;
+    const p = U.q == null ? ["bg-base-300", U.txt] : U.q > 0 ? ["bg-success text-success-content", "✓ wird besser"] : U.q < 0 ? ["bg-error text-error-content", "! wird schlechter"]
+      : m.gut ? ["bg-base-300", "bleibt gleich"] : ["bg-base-300", "hängt an Wetter und Jahreszeit"];
+    pill.className = "so-pill font-semibold " + p[0]; pill.textContent = p[1];
+
+    // Punkte von hinten im Raster, damit der letzte Tag immer dabei ist
+    const ix = []; for (let i = F.n - 1; i >= F.von; i -= F.step) ix.unshift(i);
+    const rohDa = m.roh !== false || F.woche, trendW = Math.max(F.w, 7), far = lzMet === "sonne" ? "#EF9F27" : lzMet === "hs" ? LZ_HS : C.ww;
+    const trend = ix.map(i => lzWert(m, i, trendW)), einzeln = rohDa ? ix.map(i => lzWert(m, i, F.step)) : null;
+    const aend = lzAenderungen(F), o = baseOptions(m.u);
+    o.plugins.legend.display = false;
+    o.plugins.tooltip.callbacks = { title: (it) => { const x = lzRows[ix[it[0].dataIndex]]; return `${F.woche ? "Woche bis " : ""}${lzTag(x.tag, true)}${x.aussen != null && !F.woche ? ` · ${fmt(x.aussen, 1)} °C außen` : ""}`; },
+      label: (c) => c.raw == null ? null : `${c.dataset.label}: ${wert(c.raw, { ...m, d: Math.max(m.d, 1) })}` };
+    if (lzMet !== "grad") o.scales.y.beginAtZero = true;
+    o.scales.y.ticks.callback = (v) => fmt(v, lzMet === "grad" ? 2 : Number.isInteger(v) ? 0 : 1);
+    o.layout = { padding: { top: 22 } };
+    const marken = { id: "lzMarken", afterDatasetsDraw(ch) { const { ctx, chartArea: ca, scales: { x } } = ch; if (!ca) return; ctx.save();
+      aend.forEach((a, k) => { const pos = (a.i - ix[0]) / F.step, px = x.getPixelForValue(0) + pos * (ix.length > 1 ? x.getPixelForValue(1) - x.getPixelForValue(0) : 0); if (px < ca.left - 1 || px > ca.right + 1) return;
+        ctx.strokeStyle = LZ_HS; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(px, ca.top - 2); ctx.lineTo(px, ca.bottom); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = LZ_HS; ctx.beginPath(); ctx.arc(px, ca.top - 11, 8.5, 0, 7); ctx.fill(); ctx.fillStyle = "#1b1300"; ctx.font = "700 10px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(k + 1, px, ca.top - 10.5); });
+      ctx.restore(); } };
+    const nT = F.woche ? "Mittel aus 4 Wochen" : lzMet === "hs" ? "letzte 7 Tage" : "Mittel aus 7 Tagen", nR = F.woche ? "einzelne Woche" : "einzelner Tag";
+    drawChart("cLang", { type: "line", data: { labels: ix.map(i => lzTag(lzRows[i].tag, F.woche)), datasets: [
+      { label: nT, data: trend, borderColor: far, backgroundColor: far, borderWidth: 4, pointRadius: trend.filter(v => v != null).length < 2 ? 5 : 0, pointHoverRadius: 5, tension: 0.25 },
+      ...(einzeln ? [{ label: nR, data: einzeln, borderColor: "#8793a8", backgroundColor: "#8793a8", borderWidth: 1.25, pointRadius: 0, pointHoverRadius: 3 }] : []) ] }, options: o, plugins: [marken] });
+    $("lzLeg").innerHTML = `<span class="so-leg" style="background:${far}"></span>Trend: ${nT}${einzeln ? ` <span class="so-leg ml-3" style="background:#8793a8"></span>${nR}` : ""}${aend.length ? ` <span class="so-leg ml-3" style="background:${LZ_HS};border-radius:50%"></span>Einstellung geändert` : ""} · Lücke = zu wenig Messdaten${lzMet === "grad" ? " oder Tage ab 15 °C (keine Heizung nötig)" : ""}`;
+    const zeile = (a, k) => `<div class="flex gap-2 items-start"><span class="lz-nr">${k + 1}</span><span><b>${lzTag(lzRows[a.i].tag)}</b> · ${a.l.map(([s2, v]) => `${hsEsc(setName(s2))}: ${hsEsc(valDE(v.alt))} → <b>${hsEsc(valDE(v.neu))}</b>`).join(" · ")}</span></div>`;
+    const Z = aend.map(zeile).reverse();
+    $("lzMarks").innerHTML = Z.length ? Z.slice(0, 5).join("") + (Z.length > 5 ? `<details><summary class="cursor-pointer text-xs opacity-70 py-1">${Z.length - 5} ältere Änderungen zeigen</summary><div class="space-y-1">${Z.slice(5).join("")}</div></details>` : "") : `<div class="text-xs opacity-70">Keine Einstellungsänderungen in diesem Zeitraum.</div>`;
+
+    // Monate (immer alle)
+    const mon = {}; lzRows.filter(x => x.ges != null).forEach(x => (mon[x.tag.slice(0, 7)] ??= []).push(x));
+    const ML = Object.entries(mon).map(([k, a]) => { const [y, mm] = k.split("-").map(Number), t = a.filter(x => x.aussen != null);
+      return { name: new Date(y, mm - 1, 1).toLocaleDateString("de-DE", { month: "short", year: "2-digit" }), n: a.length, soll: new Date(y, mm, 0).getDate(), heiz: lzSum(a, x => x.heiz), ww: lzSum(a, x => x.ww), hs: lzSum(a, x => x.hs), hsN: lzSum(a, x => x.hsN), ges: lzSum(a, x => x.ges), t: t.length ? lzSum(t, x => x.aussen) / t.length : null }; });
+    const mx = Math.max(1, ...ML.map(x => x.ges)), br = (v) => (v / mx * 78).toFixed(2) + "%", leg = (c, n) => `<span class="so-leg ml-3" style="background:${c}"></span>${n}`;
+    $("lzMonTitle").textContent = "Strom pro Monat in kWh"; $("lzMonLeg").innerHTML = leg(C.hk, "Heizen") + leg(C.ww, "Warmwasser") + leg(LZ_HS, "Heizstab (geschätzt)");
+    $("lzMon").innerHTML = ML.reverse().map(x => `<div class="lz-m" title="Heizen ${fmt(x.heiz, 0)} · Warmwasser ${fmt(x.ww, 0)} · Heizstab ${fmt(x.hs, 0)} kWh"><span class="text-sm font-semibold leading-tight">${x.name}${x.n < x.soll ? `<span class="block text-xs font-normal opacity-60">${x.n} ${x.n === 1 ? "Tag" : "Tage"}</span>` : ""}</span>
+      <span class="lz-b"><i style="width:${br(x.heiz)};background:${C.hk}"></i><i style="width:${br(x.ww)};background:${C.ww}"></i>${x.hs > 0 ? `<i style="width:${br(x.hs)};background:${LZ_HS}"></i>` : ""}<span class="text-sm font-semibold ml-1.5">${fmt(x.ges, 0)}</span></span>
+      <span class="text-xs opacity-70 text-right">${x.t == null ? "–" : fmt(x.t, 1) + " °C"}</span></div>`).join("");
+    const hsAll = lzSum(lzRows, x => x.hs), hsN = lzSum(lzRows, x => x.hsN);
+    $("lzNote").innerHTML = `Rechts: mittlere Außentemperatur. ${hsAll > 0 ? `<b>Heizstab seit ${lzTag(lzRows[0].tag)}: ${hsN} ${hsN === 1 ? "Lauf" : "Läufe"}, ca. ${fmt(hsAll, 0)} kWh = ${fmt(hsAll * soPrice.buy, 0)} €</b> (${fmt(soPrice.buy * 100, 1)} ct/kWh). ` : "Kein Heizstab-Lauf erkannt. "}Heizen enthält den Grundverbrauch der Anlage. Der laufende Tag kommt in der Nacht dazu.`;
+  }
+  $("lzTiles").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { lzMet = b.dataset.m; drawLang(); $("lzTiles").querySelector(`[data-m="${lzMet}"]`)?.focus({ preventScroll: true }); } });
+  $("lzRanges").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { lzRange = +b.dataset.r; drawLang(); } });
+
   // ---------- Diagnose: Takt-Check (Laufzeit pro Verdichterstart beim Heizen, Spreizung, Abgleich mit Display-Zählern) ----------
   // Läufe wie im Tagesablauf: Zustand „hk“ (Verdichter > 0 Hz, Ventil nicht Speicher, kein Abtauen), zusammenhängend, ab 4 Min.
   // Ampel je Tag: < 10 Min. rot, 10–20 gelb, ≥ 20 grün. Hinweis „taktet“, wenn 3 der letzten 7 Tage rot sind.
@@ -4631,7 +4806,7 @@
     applyPalette();
     // frische Anmeldung holen (nach Ruhezustand ist das alte Login-Token sonst abgelaufen → „JWT expired“)
     await frischesToken(false);
-    const L = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme };
+    const L = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme, loadLang };
     await loadAnzeige();
     const skip = new Set(Object.entries(AN_SKIP).filter(([t]) => anOff.has(t)).flatMap(([, f]) => f));
     const names = Object.keys(L).filter(n => !skip.has(n)), res = await Promise.allSettled(names.map(n => L[n]()));
@@ -4741,6 +4916,7 @@
   const AN_CARDS = {
     overview: [["lvPlay", "Anlage live"], ["stateAge", "Zustand auf einen Blick"], ["mlBody", "Waschmaschine & Trockner"], ["auto", "Token & Automatik"], ["tiles", "Letzte Erfassung"], ["price", "Monat & Hochrechnung"], ["benchToday", "Richtwert-Check"]],
     history: [["cTemp", "Temperaturen"], ["cPower", "Elektrische Leistung"], ["cCycleTemp", "Vorlauf, Rücklauf & Außen"], ["hzSummary", "Verdichter: Läufe & Starts"], ["dhw", "Warmwasser-Ladungen"], ["energy", "Verbrauch je Gerät"]],
+    lang: [["cLang", "Trendkurve"], ["lzMon", "Strom pro Monat"]],
     day: [["tLegend", "Zeitleiste"], ["pvSum", "Strom im Haus – woher, wohin"], ["hSum", "Wohin ging der Strom – und wann?"], ["tEvents", "Ereignisse"], ["zSum", "Speicher-Zyklen"]],
     solar: [["soYearLine", "⚡ Jahr & Monate"], ["soBlkSum", "⚡ Wann wurde Strom gekauft?"], ["soMonthTitle", "⚡ Tage im Monat"], ["akInfo", "🔋 Akku: Zustand"], ["agBody", "🔋 Was hat der Akku gebracht?"], ["simN", "🔋 Lohnt sich ein größerer Akku?"], ["dmSvg", "☀️ Dach: volle Sonne?"], ["skSvg", "🔍 Schattenkarte"], ["rmRows", "🔍 Pro Monat"]],
     klima: [["cHalleT", "Temperatur Halle"], ["cHalleH", "Luftfeuchte Halle"]],
@@ -4749,7 +4925,7 @@
     haus: [["hsSum", "Wohin geht der Hausstrom?"]],
     plant: [["stamm", "Stammdaten"], ["ist", "IST-Einstellungen"], ["slog", "Änderungsprotokoll"], ["fsvTable", "Alle Einstellwerte (FSV)"], ["erDays", "Fehlerprotokoll"], ["alTest", "Alarme"], ["eaNeu", "Eigene Alarme"]],
   };
-  const AN_SKIP = { haus: ["loadHaus"], solar: ["loadSolar", "loadAkku", "loadModule"], klima: ["loadKlima"], opt: ["loadOpt"] };
+  const AN_SKIP = { haus: ["loadHaus"], lang: ["loadLang"], solar: ["loadSolar", "loadAkku", "loadModule"], klima: ["loadKlima"], opt: ["loadOpt"] };
   let anOff = new Set(), anLoaded = false, anOpen = new Set(), anDb = true;
   try { anOff = new Set(JSON.parse(localStorage.getItem("wagael_anzeige") || "[]")); } catch (e) {}
   const anTabName = (t) => document.querySelector(`#tabs .tab[data-tab="${t}"]`)?.textContent.trim() || t;
@@ -4810,7 +4986,7 @@
   document.querySelectorAll("#tabs .tab").forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab)));
   let startTab = location.hash.slice(1);
   try { startTab = startTab || localStorage.getItem("wagael_tab"); } catch (e) {}
-  showTab(["overview", "history", "day", "solar", "klima", "opt", "diagnose", "config", "haus", "plant"].includes(startTab) && !anOff.has(startTab) ? startTab : "overview");
+  showTab(["overview", "history", "lang", "day", "solar", "klima", "opt", "diagnose", "config", "haus", "plant"].includes(startTab) && !anOff.has(startTab) ? startTab : "overview");
   anApply();
 
   // ---------- Design (daisyUI-Themes) ----------
