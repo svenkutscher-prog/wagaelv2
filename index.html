@@ -129,7 +129,8 @@
   }
   /* Anlage: zuklappbare Karten */
   .klapp .klapp-kopf h2 { cursor: pointer; user-select: none; -webkit-user-select: none; }
-  .klapp.zu > .card-body > :not(.klapp-kopf), .klapp.zu .klapp-kopf > :not(h2) { display: none; }
+  .klapp.zu > .card-body > :not(.klapp-kopf), .klapp.zu .klapp-kopf:not(h2) > :not(h2) { display: none; }
+  [data-panel="plant"] .grid > .card { min-width: 0; }
   .klapp-pfeil { display: inline-block; width: 1em; transition: transform .15s; opacity: .6; }
   .klapp:not(.zu) .klapp-pfeil { transform: rotate(90deg); }
 </style>
@@ -737,6 +738,23 @@
       <div class="overflow-x-auto"><table id="ist" class="table table-sm kv"><tr><td class="empty">Lade …</td></tr></table></div>
     </div></div>
   </div>
+  <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-3">
+    <h2 class="card-title text-base">✍️ Von Hand gepflegte Einstellungen</h2>
+    <div class="dx">Diese Werte meldet die Anlage nicht an SmartThings. Am Bedienteil bzw. in der App ablesen und hier eintragen. WAGAEL verstellt damit nichts an der Anlage.</div>
+    <div id="hwListe" class="text-sm"><span class="opacity-60">Lade …</span></div>
+    <form id="hwForm" class="hidden rounded-box border border-base-300 bg-base-100 p-4 space-y-3">
+      <div class="font-semibold" id="hwTitel"></div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="text-sm" id="hwNameBox">Einstellung<input id="hwName" maxlength="80" class="input input-bordered input-sm w-full mt-1" placeholder="z. B. Zeitprogramm Warmwasser"></label>
+        <label class="text-sm">Wert jetzt<input id="hwWert" maxlength="200" required class="input input-bordered input-sm w-full mt-1"></label>
+        <label class="text-sm">Gilt seit<input id="hwAb" type="datetime-local" required class="input input-bordered input-sm w-full mt-1"></label>
+        <label class="text-sm" id="hwVorBox">Vorher (leer lassen, wenn unbekannt)<input id="hwVor" maxlength="200" class="input input-bordered input-sm w-full mt-1"></label>
+        <label class="text-sm">Notiz (freiwillig)<input id="hwNotiz" maxlength="200" class="input input-bordered input-sm w-full mt-1"></label>
+      </div>
+      <div class="flex flex-wrap gap-2"><button type="submit" class="btn btn-sm btn-primary">Speichern</button><button type="button" id="hwAbbr" class="btn btn-sm">Abbrechen</button></div>
+    </form>
+    <div id="hwMsg" class="text-sm"></div>
+  </div></div>
   <div class="grid gap-4 xl:grid-cols-2 items-start">
     <div class="card bg-base-200"><div class="card-body p-4 sm:p-5">
       <h2 class="card-title text-base">Änderungsprotokoll</h2>
@@ -857,7 +875,7 @@
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-12-17a";
+  const APP_VERSION = "2026-12-17b";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -1804,17 +1822,17 @@
   // Änderungsprotokoll: Filter 7 / 30 Tage / alle
   let slogRows = [], slogTage = 7;
   function slogZeig() {
-    const ab = slogTage ? Date.now() - slogTage * 864e5 : 0, rr = slogRows.filter(r => new Date(r.ts).getTime() >= ab), n7 = slogRows.filter(r => new Date(r.ts).getTime() >= Date.now() - 7 * 864e5).length;
+    const alle = [...slogRows, ...hwLog()].sort((a, b) => new Date(b.ts) - new Date(a.ts)), ab = slogTage ? Date.now() - slogTage * 864e5 : 0, rr = alle.filter(r => new Date(r.ts).getTime() >= ab), n7 = alle.filter(r => new Date(r.ts).getTime() >= Date.now() - 7 * 864e5).length;
     $("slog").innerHTML = rr.length ? rr.map(r => `<tr><td>${new Date(r.ts).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}</td>
-      <td>${r.setting}</td><td>${r.old_value ?? "–"}</td><td><b>${r.new_value ?? "–"}</b></td></tr>`).join("")
-      : `<tr><td colspan="4" class="empty">${slogRows.length ? `Keine Änderungen in ${slogTage} Tagen – „30 Tage“ oder „Alle“ wählen.` : "Noch keine Einträge (05_anlage.sql ausführen)."}</td></tr>`;
+      <td>${hsEsc(r.setting)}${r.hand ? " ✍️" : ""}</td><td>${hsEsc(r.old_value ?? "–")}</td><td><b>${hsEsc(r.new_value ?? "–")}</b></td></tr>`).join("")
+      : `<tr><td colspan="4" class="empty">${alle.length ? `Keine Änderungen in ${slogTage} Tagen – „30 Tage“ oder „Alle“ wählen.` : "Noch keine Einträge (05_anlage.sql ausführen)."}</td></tr>`;
     document.querySelectorAll("#slogF [data-slog]").forEach(b => b.classList.toggle("btn-primary", +b.dataset.slog === slogTage));
     klappSum("slog", `${n7} ${n7 === 1 ? "Änderung" : "Änderungen"} in 7 Tagen`);
   }
   document.querySelectorAll("#slogF [data-slog]").forEach(b => b.addEventListener("click", () => { slogTage = +b.dataset.slog; slogZeig(); }));
 
   // Anlage: Karten zuklappbar, Zustand je Gerät gemerkt
-  const KLAPP = [["stamm", "stamm", false], ["ist", "ist", true], ["slog", "slog", true], ["fsv", "fsvTable", false], ["fehler", "erDays", false], ["alarme", "alTest", true], ["eigene", "eaNeu", true]];
+  const KLAPP = [["stamm", "stamm", false], ["ist", "ist", true], ["hand", "hwListe", true], ["slog", "slog", true], ["fsv", "fsvTable", false], ["fehler", "erDays", false], ["alarme", "alTest", true], ["eigene", "eaNeu", true]];
   let klappZust = {};
   try { klappZust = JSON.parse(localStorage.getItem("wagael_klapp") || "{}"); } catch (e) {}
   function klappSetz(card, offen) {
@@ -2831,7 +2849,7 @@
   // Einstellungsänderungen im Zeitraum; was sich ständig von selbst ändert (über 6 Mal und öfter als alle 3 Tage), bleibt draußen
   function lzAenderungen(F) {
     const je = {};
-    const log = lzLog.filter(x => x.setting !== "Start" && x.old_value != null && valDE(x.old_value) !== valDE(x.new_value));
+    const log = [...lzLog, ...hwLog()].sort((a, b) => new Date(a.ts) - new Date(b.ts)).filter(x => x.setting !== "Start" && x.old_value != null && valDE(x.old_value) !== valDE(x.new_value));
     log.forEach(x => { (je[x.setting] ??= []).push(new Date(x.ts).getTime()); });
     const staendig = (k) => { const a = je[k]; return a.length > 6 && a.length > ((a[a.length - 1] - a[0]) / 864e5 + 1) / 3; };
     const idx = Object.fromEntries(lzRows.map((x, i) => [x.tag, i])), out = new Map();
@@ -2949,6 +2967,63 @@
   }
   $("lzTiles").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { lzMet = b.dataset.m; drawLang(); $("lzTiles").querySelector(`[data-m="${lzMet}"]`)?.focus({ preventScroll: true }); } });
   $("lzRanges").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { lzRange = +b.dataset.r; drawLang(); } });
+
+  // ---------- Anlage: von Hand gepflegte Einstellungen (Tabelle hp_handwerte, 43_handwerte.sql) ----------
+  // Jede Änderung ist eine eigene Zeile; gültig ist die mit dem spätesten „gilt ab“. Erscheint auch im Änderungsprotokoll und als Markierung in „Langzeit“.
+  const HW_FEST = [["Legionellenschutz an/aus", "FSV 3041", "an"], ["Legionellenschutz Wochentag", "FSV 3042", "Freitag"], ["Legionellenschutz Startzeit", "FSV 3043", "12:00"], ["Legionellenschutz Temperatur", "FSV 3044", "60 °C"],
+    ["Legionellenschutz Haltezeit", "FSV 3045", "10 Min."], ["Zirkulationspumpe Laufzeiten", "App der Zeitschaltuhr", "6:30–9:15, 18:00–20:30"]];
+  let hwRows = [], hwOffen = null;
+  const hwVon = (k) => hwRows.filter(x => x.einstellung === k);   // älteste zuerst
+  function hwLog() {
+    const alt = {}, out = [];
+    hwRows.forEach(x => { out.push({ ts: x.gilt_ab, setting: x.einstellung, old_value: alt[x.einstellung] ?? x.vorher ?? null, new_value: x.wert, hand: true }); alt[x.einstellung] = x.wert; });
+    return out;
+  }
+  async function loadHand() {
+    if (hwOffen !== null) return;   // Formular offen → nicht neu zeichnen
+    try { hwRows = await restAll("hp_handwerte?select=id,einstellung,wert,vorher,gilt_ab,notiz&order=gilt_ab.asc,id.asc"); }
+    catch (e) { if (!/404|42P01|PGRST205/.test(e.message)) throw e; $("hwListe").innerHTML = `<span class="warn">Noch nicht eingerichtet – 43_handwerte.sql ausführen.</span>`; return; }
+    const keys = [...new Set([...HW_FEST.map(x => x[0]), ...hwRows.map(x => x.einstellung)])], dt = (t) => new Date(t).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), jetzt = Date.now();
+    let n = 0;
+    $("hwListe").innerHTML = keys.map((k, i) => {
+      const H = hwVon(k), akt = [...H].reverse().find(x => new Date(x.gilt_ab).getTime() <= jetzt), neu = H.find(x => new Date(x.gilt_ab).getTime() > jetzt), wo = HW_FEST.find(x => x[0] === k)?.[1]; if (akt) n++;
+      const alt = H.length > 1 || H[0]?.vorher ? `<details class="mt-1"><summary class="cursor-pointer text-xs opacity-70">Verlauf</summary>${[...H].reverse().map(x => `<div class="flex items-center gap-2 text-xs py-0.5"><span>${dt(x.gilt_ab)}: <b>${hsEsc(x.wert)}</b>${x.notiz ? ` · ${hsEsc(x.notiz)}` : ""}</span><button class="btn btn-xs btn-ghost" data-hw-weg="${x.id}">Löschen</button></div>`).join("")}${H[0]?.vorher ? `<div class="text-xs py-0.5 opacity-70">davor: ${hsEsc(H[0].vorher)}</div>` : ""}</details>`
+        : H.length ? `<button class="text-xs underline opacity-60 mt-1" data-hw-weg="${H[0].id}">Eintrag löschen</button>` : "";
+      return `<div class="flex items-start gap-3 py-2 border-t border-base-300 first:border-t-0"><div class="flex-1 min-w-0"><div><span class="opacity-80">${hsEsc(k)}</span>${wo ? ` <span class="text-xs opacity-60">(${wo})</span>` : ""}</div>
+          <div class="font-semibold text-base">${akt ? hsEsc(akt.wert) : '<span class="font-normal opacity-60 text-sm">noch nicht eingetragen</span>'}</div>
+          ${akt ? `<div class="text-xs opacity-70">gilt seit ${dt(akt.gilt_ab)}${akt.notiz ? ` · ${hsEsc(akt.notiz)}` : ""}</div>` : ""}${neu ? `<div class="text-xs warn">ab ${dt(neu.gilt_ab)}: ${hsEsc(neu.wert)}</div>` : ""}${alt}</div>
+        <button class="btn btn-xs" data-hw-neu="${i}">${H.length ? "Ändern" : "Eintragen"}</button></div>`; }).join("") + `<div class="pt-3"><button class="btn btn-sm" data-hw-neu="-1">+ Andere Einstellung</button></div>`;
+    $("hwListe").querySelectorAll("[data-hw-neu]").forEach(b => b.onclick = () => hwOeffnen(keys[+b.dataset.hwNeu] ?? ""));
+    $("hwListe").querySelectorAll("[data-hw-weg]").forEach(b => b.onclick = () => hwLoeschen(+b.dataset.hwWeg));
+    klappSum("hand", `${n} eingetragen`);
+    slogZeig(); drawLang();
+  }
+  function hwOeffnen(k) {
+    const H = hwVon(k), d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    hwOffen = k; $("hwTitel").textContent = k || "Andere Einstellung"; $("hwNameBox").classList.toggle("hidden", !!k); $("hwName").value = k; $("hwName").required = !k;
+    $("hwWert").value = H[H.length - 1]?.wert ?? ""; $("hwWert").placeholder = "z. B. " + (HW_FEST.find(x => x[0] === k)?.[2] ?? "an");
+    $("hwAb").value = d.toISOString().slice(0, 16); $("hwVor").value = ""; $("hwNotiz").value = ""; $("hwVorBox").classList.toggle("hidden", H.length > 0);
+    $("hwMsg").textContent = ""; $("hwForm").classList.remove("hidden"); $("hwForm").scrollIntoView({ block: "nearest" }); (k ? $("hwWert") : $("hwName")).focus();
+  }
+  function hwZu() { hwOffen = null; $("hwForm").classList.add("hidden"); }
+  $("hwAbbr").addEventListener("click", () => { hwZu(); loadHand().catch(e => logError("Handwerte: " + e.message)); });
+  $("hwForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const k = $("hwName").value.trim(), wert = $("hwWert").value.trim(), ab = new Date($("hwAb").value), msg = $("hwMsg");
+    if (!k || !wert || isNaN(ab)) { msg.className = "text-sm warn"; msg.textContent = "Bitte Einstellung, Wert und Datum ausfüllen."; return; }
+    const H = hwVon(k), davor = [...H].reverse().find(x => new Date(x.gilt_ab) <= ab);
+    if (davor && davor.wert === wert) { msg.className = "text-sm warn"; msg.textContent = `„${wert}“ ist schon eingetragen – nichts geändert.`; return; }
+    try {
+      await restWrite("POST", "hp_handwerte", { einstellung: k, wert, vorher: H.length ? null : $("hwVor").value.trim() || null, gilt_ab: ab.toISOString(), notiz: $("hwNotiz").value.trim() || null }, "return=minimal");
+      hwZu(); await loadHand(); msg.className = "text-sm ok"; msg.textContent = `✓ ${k}: ${wert} gespeichert.`;
+    } catch (x) { msg.className = "text-sm err"; msg.textContent = "✗ " + x.message; }
+  });
+  async function hwLoeschen(id) {
+    const x = hwRows.find(y => y.id === id); if (!x || !confirm(`Eintrag „${x.einstellung}: ${x.wert}“ löschen?`)) return;
+    const msg = $("hwMsg");
+    try { await restWrite("DELETE", `hp_handwerte?id=eq.${id}`, null, "return=minimal"); await loadHand(); msg.className = "text-sm ok"; msg.textContent = "✓ Eintrag gelöscht."; }
+    catch (e) { msg.className = "text-sm err"; msg.textContent = "✗ " + e.message; }
+  }
 
   // ---------- Diagnose: Takt-Check (Laufzeit pro Verdichterstart beim Heizen, Spreizung, Abgleich mit Display-Zählern) ----------
   // Läufe wie im Tagesablauf: Zustand „hk“ (Verdichter > 0 Hz, Ventil nicht Speicher, kein Abtauen), zusammenhängend, ab 4 Min.
@@ -4841,7 +4916,7 @@
     applyPalette();
     // frische Anmeldung holen (nach Ruhezustand ist das alte Login-Token sonst abgelaufen → „JWT expired“)
     await frischesToken(false);
-    const L = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme, loadLang };
+    const L = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme, loadLang, loadHand };
     await loadAnzeige();
     const skip = new Set(Object.entries(AN_SKIP).filter(([t]) => anOff.has(t)).flatMap(([, f]) => f));
     const names = Object.keys(L).filter(n => !skip.has(n)), res = await Promise.allSettled(names.map(n => L[n]()));
@@ -4958,7 +5033,7 @@
     diagnose: [["tkBody", "Taktet die Wärmepumpe?"], ["lgBody", "Legionellenschutz"], ["diag", "Diagnose – letzte 7 Tage"], ["cCurve", "Heizkurven-Check"], ["copRows", "Effizienz je Tag"], ["mcDays", "Warmwasser: ECO gegen STD"], ["fcSearch", "Fehlercode nachschlagen"]],
     config: [["goals", "Was muss ich wo einstellen?"], ["curveText", "Heizkurve – einfach erklärt"]],
     haus: [["hsSum", "Wohin geht der Hausstrom?"]],
-    plant: [["stamm", "Stammdaten"], ["ist", "IST-Einstellungen"], ["slog", "Änderungsprotokoll"], ["fsvTable", "Alle Einstellwerte (FSV)"], ["erDays", "Fehlerprotokoll"], ["alTest", "Alarme"], ["eaNeu", "Eigene Alarme"]],
+    plant: [["stamm", "Stammdaten"], ["ist", "IST-Einstellungen"], ["hwListe", "Von Hand gepflegt"], ["slog", "Änderungsprotokoll"], ["fsvTable", "Alle Einstellwerte (FSV)"], ["erDays", "Fehlerprotokoll"], ["alTest", "Alarme"], ["eaNeu", "Eigene Alarme"]],
   };
   const AN_SKIP = { haus: ["loadHaus"], lang: ["loadLang"], solar: ["loadSolar", "loadAkku", "loadModule"], klima: ["loadKlima"], opt: ["loadOpt"] };
   let anOff = new Set(), anLoaded = false, anOpen = new Set(), anDb = true;
@@ -5014,7 +5089,7 @@
     document.querySelectorAll("#tabs .tab").forEach(t => t.classList.toggle("tab-active", t.dataset.tab === name));
     document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== name));
     try { localStorage.setItem("wagael_tab", name); } catch (e) {}
-    if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+    try { if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name); } catch (e) {}   // in einer Vorschau ohne eigene Adresse verboten
     requestAnimationFrame(() => { Object.values(charts).forEach(c => c.resize()); if (name === "day") drawDay(); });
     window.scrollTo({ top: 0 });
   }
