@@ -15,6 +15,8 @@
   .dx { font-size: .8125rem; opacity: .7; }
   .ctitle { font-size: .8125rem; opacity: .75; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
   /* Reiter Solar: Monatsleiste */
+  #ladeBalken { position: absolute; left: 0; bottom: -2px; height: 2px; width: 35%; background: var(--color-primary); opacity: 0; transition: opacity .2s; } #ladeBalken.an { opacity: 1; animation: lade 1.2s ease-in-out infinite; }
+  @keyframes lade { from { left: 0; } 50% { left: 65%; } to { left: 0; } }
   /* Topleiste: Gruppen + Unterpunkte */
   #navS.leer { display: none; }
   .nv-s { white-space: nowrap; font-size: .875rem; padding: .3rem .9rem; border-radius: 999px; height: auto; min-height: 2rem; border: 1px solid transparent; opacity: .75; }
@@ -207,6 +209,7 @@
       </div>
     </div>
   </div>
+  <div id="ladeBalken" aria-hidden="true"></div>
 </header>
 
 <div id="loginView" class="hidden min-h-[70vh] flex items-center justify-center px-4">
@@ -879,6 +882,7 @@
       <thead><tr><th>Quelle</th><th>Meldung</th><th class="text-right">Anzahl</th><th>zuerst</th><th>zuletzt</th><th>Geräte · Version</th></tr></thead>
       <tbody id="erRows"><tr><td colspan="6" class="empty">Lade …</td></tr></tbody></table></div>
     <div class="dx">Seite = Fehler im Browser (iPad/Mac) · Laden = ein Bereich konnte keine Daten holen · Automatik = Fehler der 5-Minuten-Abfrage bei SmartThings · PV = Fehler der FoxESS-Abfrage (Edge Function „fox“). Gleiche Meldungen sind zusammengefasst. Einrichtung: 12_fehlerprotokoll.sql.</div>
+    <div class="text-xs opacity-70">Ladezeiten zuletzt (langsamste zuerst): <span id="ladeListe">–</span></div>
   </div></div>
     </div>
   </div>
@@ -921,18 +925,28 @@
     })();
     return tokRefresh;
   }
+  // Gleiche Abfrage mehrfach innerhalb von 20 Sek. → nur einmal holen (jeder Aufrufer bekommt seine eigene Kopie)
+  const restMerk = new Map(), REST_MS = 20000, bereichMerk = [];
+  function restVergiss() { restMerk.clear(); bereichMerk.length = 0; }
   async function rest(path) {
+    const da = restMerk.get(path);
+    if (da && Date.now() - da.t < REST_MS) return JSON.parse(await da.p);
+    const e = { t: Date.now(), p: restHol(path) }; restMerk.set(path, e);
+    if (restMerk.size > 80) for (const [k, v] of restMerk) if (Date.now() - v.t > REST_MS) restMerk.delete(k);
+    try { return JSON.parse(await e.p); } catch (x) { if (restMerk.get(path) === e) restMerk.delete(path); throw x; }
+  }
+  async function restHol(path) {
     const go = () => fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_KEY, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) } });
     let r = await go();
     if (r.status === 401 && await frischesToken(true)) r = await go();   // Token abgelaufen → erneuern und einmal wiederholen
     if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
-    return r.json();
+    return r.text();
   }
 
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-12-17c";
+  const APP_VERSION = "2026-12-17d";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -986,7 +1000,7 @@
       if (data.weather !== "ok") text += `\nWetter: ${data.weather}`;
       setMsg(text, failed.length ? "warn" : "ok");
       $("token").value = "";
-      await loadData();
+      restVergiss(); await loadData();
     } catch (e) {
       setMsg("✗ " + e.message, "err");
     } finally {
@@ -1129,21 +1143,35 @@
 
   // PostgREST liefert max. 1000 Zeilen pro Abruf → seitenweise holen
   async function restAll(path) {
-    let out = [], offset = 0;
-    while (true) {
-      const part = await rest(`${path}&limit=1000&offset=${offset}`);
-      out = out.concat(part);
-      if (part.length < 1000 || out.length >= 20000) return out;
-      offset += 1000;
+    const seite = (o) => rest(`${path}&limit=1000&offset=${o}`);
+    let out = await seite(0), offset = 1000;
+    if (out.length < 1000) return out;
+    while (out.length < 20000) {   // weitere Seiten zu dritt gleichzeitig
+      const teile = await Promise.all([0, 1, 2].map(i => seite(offset + i * 1000)));
+      for (const t of teile) { out = out.concat(t); if (t.length < 1000) return out; }
+      offset += 3000;
     }
+    return out;
+  }
+  // Zeitreihen: liegt der gewünschte Zeitraum in einem gerade geladenen größeren, wird der Ausschnitt daraus genommen
+  function bereich(art, fromISO, toISO, holen, passt) {
+    const a = Date.parse(fromISO), b = Date.parse(toISO), jetzt = Date.now();
+    for (let i = bereichMerk.length - 1; i >= 0; i--) if (jetzt - bereichMerk[i].t > 60000) bereichMerk.splice(i, 1);
+    const da = bereichMerk.find(x => x.art === art && x.a <= a && Math.min(x.b, x.t) >= Math.min(b, jetzt) - 60000);
+    if (da) return da.p.then(R => R && R.filter(x => passt(x, a, b)).map(x => ({ ...x })));
+    const e = { art, a, b, t: jetzt, p: holen() }; bereichMerk.push(e);
+    e.p.catch(() => { const i = bereichMerk.indexOf(e); if (i >= 0) bereichMerk.splice(i, 1); });
+    return e.p.then(R => R && R.map(x => ({ ...x })));
   }
 
   function hpRows(fromISO, toISO) {
-    return restAll(`snapshots?select=${HP_COLS}&hp_valve=not.is.null&captured_at=gte.${fromISO}&captured_at=lt.${toISO}&order=captured_at.asc`);
+    return bereich("hp", fromISO, toISO, () => restAll(`snapshots?select=${HP_COLS}&hp_valve=not.is.null&captured_at=gte.${fromISO}&captured_at=lt.${toISO}&order=captured_at.asc`),
+      (x, a, b) => { const t = Date.parse(x.captured_at); return t >= a && t < b; });
   }
 
   // Entschlüsselte Gerätedaten (Tabelle hp_cycle, 5-Minuten-Raster)
-  async function cycleRows(fromISO, toISO) {
+  function cycleRows(fromISO, toISO) { return bereich("cyc", fromISO, toISO, () => cycleRowsHol(fromISO, toISO), (x, a, b) => x.t >= a && x.t < b); }
+  async function cycleRowsHol(fromISO, toISO) {
     try {
       const q = (cols) => restAll(`hp_cycle?select=${cols}&ts=gte.${fromISO}&ts=lt.${toISO}&order=ts.asc`);
       const rows = await q("ts,out_air,comp_hz,fan_rpm,flow,ret,dhw,flow_lpm,pump_pct,discharge,evap,suction").catch(() => q("ts,out_air,comp_hz,fan_rpm,flow,ret,dhw"));
@@ -1230,7 +1258,8 @@
   }
 
   // Zählermeldungen der Wärmepumpe (Beginn, Ende, Wh) – Ansicht hp_energy_reports
-  async function energyReports(fromISO, toISO) {
+  function energyReports(fromISO, toISO) { return bereich("rep", fromISO, toISO, () => energyReportsHol(fromISO, toISO), (x, a, b) => x.e >= a - 72e5 && x.s < b); }
+  async function energyReportsHol(fromISO, toISO) {
     try {
       const from = new Date(new Date(fromISO).getTime() - 2 * 3600e3).toISOString();   // Fenster, die in den Zeitraum hineinragen
       const r = await restAll(`hp_energy_reports?select=p_start,p_end,wh&p_end=gte.${from}&p_start=lt.${toISO}&order=p_start.asc`);
@@ -1252,7 +1281,8 @@
 
   // ---------- PV (FoxESS, Tabelle pv_snapshots – 14_pv.sql) ----------
   const PV_COLS = "captured_at,fox_time,pv_kw,load_kw,grid_kw,feedin_kw,soc,bat_charge_kw,bat_discharge_kw,pv_total_kwh,load_total_kwh,grid_total_kwh,feedin_total_kwh,bat_charge_total_kwh,bat_discharge_total_kwh";
-  async function pvRows(fromISO, toISO) {
+  function pvRows(fromISO, toISO) { return bereich("pv", fromISO, toISO, () => pvRowsHol(fromISO, toISO), (x, a, b) => { const t = Date.parse(x.captured_at); return t >= a && t < b; }); }
+  async function pvRowsHol(fromISO, toISO) {
     try {
       const r = await restAll(`pv_snapshots?select=${PV_COLS}&captured_at=gte.${fromISO}&captured_at=lt.${toISO}&order=captured_at.asc`);
       return r.map(x => ({ ...x, t: new Date(x.fox_time || x.captured_at).getTime() }));
@@ -2703,6 +2733,11 @@
     const now = new Date().getFullYear();
     $("soYear").innerHTML = Array.from({ length: Math.max(1, now - 2026 + 1) }, (_, i) => now - i).map(y => `<option value="${y}"${y === soYear ? " selected" : ""}>${y}</option>`).join("");
   })();
+  // Strompreise aus den Stammdaten (wird in mehreren Reitern gebraucht)
+  async function loadPreise() {
+    const st = await rest("hp_stammdaten?select=key,value").catch(() => []), p = (k, d) => { const v = numIn(st.find(x => x.key === k)?.value); return v == null ? d : v > 2 ? v / 100 : v; };
+    soPrice = { buy: p("Strompreis Kauf", soPrice.buy), sell: p("Strompreis Verkauf", soPrice.sell) };
+  }
   async function loadSolar() {
     const y = soYear;
     let daily = [];
@@ -2946,7 +2981,7 @@
     if (lzHeute) lzRows.push({ tag: heute, std: 0, aussen: null, heiz: null, ww: null, hs: null, ges: null, hsN: 0, starts: null, lauf: null, sonne: null, von: null, gut: false });
     lzRows.forEach(x => { x.verlust = z(nBy[x.tag]?.verlust); });
     drawPumpe(nacht);
-    drawLang();
+    drawLang(); drawWp();
   }
   // Übersicht: lief die Zirkulationspumpe in den letzten 14 Nächten?
   function drawPumpe(nacht) {
@@ -4470,6 +4505,7 @@
     let r = await go();
     if (r.status === 401 && await frischesToken(true)) r = await go();
     if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+    if (!path.startsWith("rpc/")) restVergiss();   // etwas geändert → nichts Altes mehr zeigen
     const t = await r.text(); try { return JSON.parse(t); } catch (e) { return t; }
   }
   const AL_CHOICES = {
@@ -5102,21 +5138,54 @@
     catch (e) { alert(opSummary); }
   });
 
-  async function loadData() {
-    applyPalette();
-    // frische Anmeldung holen (nach Ruhezustand ist das alte Login-Token sonst abgelaufen → „JWT expired“)
-    await frischesToken(false);
-    const L = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme, loadLang, loadHand };
-    await loadAnzeige();
+  // Geladen wird nur der offene Reiter (plus Kopfzeile); die anderen beim Öffnen. Werte bleiben 5 Minuten gültig.
+  const LADER = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme, loadLang, loadHand, loadPreise };
+  const TAB_LADER = {
+    overview: ["loadState", "loadLive", "loadTiles", "loadMiele", "loadMonth", "loadBench"],
+    plant: ["loadState", "loadAlarms", "loadAnlage", "loadLegio", "loadHand", "loadEigeneAlarme", "loadLang", "loadCurve", "loadErrors"],
+    history: ["loadHistory", "loadEnergy"], day: ["loadDay"], lang: ["loadLang", "loadHand"],
+    diagnose: ["loadLegio", "loadTakt", "loadDiagnose", "loadCop", "loadModeCmp", "loadVergleich"], opt: ["loadOpt"], config: ["loadAnlage", "loadCurve", "loadBench"],
+    solar: ["loadSolar", "loadAkku", "loadAkkuTechnik", "loadModule"], haus: ["loadHaus", "loadHausLive"], klima: ["loadKlima"],
+  };
+  const KOPF_LADER = ["loadAuto", "loadPreise"], SPAETER = ["loadAlarms", "loadAnlage"];   // SPAETER: nur für Störungs- und Update-Hinweis oben, hat Zeit
+  const LADE_GUT = 5 * 60000 - 5000, ladeZeit = {}, ladeLauf = {}, ladeDauer = {};
+  let ladeOffen = 0;
+  const aktTab = () => document.querySelector("#navS .tab-active")?.dataset.tab || "overview";
+  async function lade(names, maxAlter) {
     const skip = new Set(Object.entries(AN_SKIP).filter(([t]) => anOff.has(t)).flatMap(([, f]) => f));
-    const names = Object.keys(L).filter(n => !skip.has(n)), res = await Promise.allSettled(names.map(n => L[n]()));
-    const alle = res.map((r, i) => r.status === "rejected" ? `${names[i]}: ${r.reason?.message || r.reason}` : null).filter(Boolean);
+    const jetzt = Date.now(), L = [...new Set(names)].filter(n => !skip.has(n) && (ladeLauf[n] || !(ladeZeit[n] > jetzt - maxAlter)));
+    if (!L.length) return;
+    ladeOffen++; $("ladeBalken").classList.add("an");
+    const res = await Promise.allSettled(L.map(n => ladeLauf[n] ??= (async () => { const t0 = performance.now();
+      try { await LADER[n](); ladeZeit[n] = Date.now(); } finally { ladeDauer[n] = performance.now() - t0; delete ladeLauf[n]; } })()));
+    if (!--ladeOffen) $("ladeBalken").classList.remove("an");
+    ladeZeigen();
+    const alle = res.map((r, i) => r.status === "rejected" ? `${L[i]}: ${r.reason?.message || r.reason}` : null).filter(Boolean);
     // abgelaufene Anmeldung ist kein Fehler der Seite → nicht ins Protokoll (sonst eine Push-Nachricht pro Bereich)
     const jwt = alle.filter(m => /JWT expired|PGRST303|PGRST301/.test(m)), bad = alle.filter(m => !jwt.includes(m));
     bad.forEach(m => logError(m, "laden"));
     if (jwt.length && !bad.length) { setMsg("Anmeldung abgelaufen – Seite neu laden oder neu anmelden.", "warn"); erFlush(); return; }
     setMsg(bad.length ? `Daten konnten nicht vollständig geladen werden (${bad.length} Bereich${bad.length > 1 ? "e" : ""}): ${bad[0]}` : "", bad.length ? "err" : "");
     erFlush();
+  }
+  function ladeZeigen() {
+    const L = Object.entries(ladeDauer).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    $("ladeListe").innerHTML = L.map(([n, ms]) => `${n.replace("load", "")} <b>${fmt(ms / 1000, 1)} s</b>`).join(" · ");
+  }
+  // Reiter laden; maxAlter = wie alt vorhandene Werte sein dürfen
+  async function ladeTab(tab, maxAlter = LADE_GUT) {
+    // größten Zeitraum zuerst anfordern, die anderen Auswertungen bedienen sich daraus
+    if (tab === "diagnose" && !(ladeZeit.loadLegio > Date.now() - maxAlter)) { const j = new Date(), v = (d) => new Date(j - d * 864e5).toISOString(); hpRows(v(21), j.toISOString()).catch(() => {}); cycleRows(v(14), j.toISOString()).catch(() => {}); }
+    await lade([...KOPF_LADER, ...(TAB_LADER[tab] || [])], maxAlter);
+  }
+  async function loadData() {   // alles neu: offener Reiter sofort, die übrigen beim nächsten Öffnen
+    applyPalette();
+    // frische Anmeldung holen (nach Ruhezustand ist das alte Login-Token sonst abgelaufen → „JWT expired“)
+    await frischesToken(false);
+    Object.keys(ladeZeit).forEach(n => { delete ladeZeit[n]; });
+    await loadAnzeige();
+    await ladeTab(aktTab());
+    setTimeout(() => { if (loggedIn) lade(SPAETER, LADE_GUT); }, 1500);
   }
 
   // ---------- Login (Supabase Auth, E-Mail-Link oder Code) ----------
@@ -5167,7 +5236,7 @@
     erFlush();
     if (!was) {
       loadLinks();
-      await loadData();
+      loadData().catch(e => logError("loadData: " + e.message, "laden"));
       // Freischaltung prüfen: angemeldet, aber RLS liefert nichts
       try { const t = await rest("snapshots?select=id&limit=1"); $("noAccess").classList.toggle("hidden", t.length > 0); } catch (e) {}
       requestAnimationFrame(() => Object.values(charts).forEach(c => c.resize()));
@@ -5207,8 +5276,8 @@
   sb.auth.getSession().then(({ data }) => applySession(data.session));
 
   // Automatisch neu laden: alle 5 Minuten und beim Zurückwechseln in den Tab/die App – nur angemeldet
-  setInterval(() => { if (loggedIn) loadData(); }, 5 * 60 * 1000);
-  document.addEventListener("visibilitychange", () => { if (loggedIn && document.visibilityState === "visible") loadData(); });
+  setInterval(() => { if (loggedIn && document.visibilityState === "visible") loadData(); }, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (loggedIn && document.visibilityState === "visible") frischesToken(false).then(() => ladeTab(aktTab(), 60000)); });
 
   // ---------- Anzeige anpassen: Reiter und Karten ein-/ausblenden (Tabelle wagael_settings, 17_anzeige.sql) ----------
   // Schlüssel: Reiter-Name (z. B. "solar") oder "reiter|id" – id = ein festes Element in der Karte, die Karte ist dessen .card.
@@ -5289,7 +5358,7 @@
 
   // ---------- Reiter ----------
   function showTab(name) {
-    document.querySelectorAll("#navS .tab").forEach(t => t.classList.toggle("tab-active", t.dataset.tab === name)); navDraw();
+    document.querySelectorAll("#navS .tab").forEach(t => t.classList.toggle("tab-active", t.dataset.tab === name)); navDraw(); if (loggedIn) ladeTab(name);
     document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== name));
     try { localStorage.setItem("wagael_tab", name); } catch (e) {}
     try { if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name); } catch (e) {}   // in einer Vorschau ohne eigene Adresse verboten
