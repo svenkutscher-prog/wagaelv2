@@ -15,6 +15,23 @@
   .dx { font-size: .8125rem; opacity: .7; }
   .ctitle { font-size: .8125rem; opacity: .75; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
   /* Reiter Solar: Monatsleiste */
+  /* Topleiste: Gruppen + Unterpunkte */
+  #navS.leer { display: none; }
+  .nv-s { white-space: nowrap; font-size: .875rem; padding: .3rem .9rem; border-radius: 999px; height: auto; min-height: 2rem; border: 1px solid transparent; opacity: .75; }
+  .nv-s:hover { opacity: 1; } .nv-s.tab-active { opacity: 1; font-weight: 600; background: color-mix(in oklab, var(--color-primary) 14%, transparent); border-color: color-mix(in oklab, var(--color-primary) 45%, transparent); }
+  .nv-s.weg { display: none; }
+  /* Reiter Wärmepumpe */
+  .wp-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; padding: 1.25rem 1.5rem; border-radius: 1.1rem; background: color-mix(in oklab, #1D9E75 11%, var(--color-base-200)); }
+  .wp-hero svg { width: 120px; height: auto; flex: none; } .wp-fan { transform-box: fill-box; transform-origin: center; }
+  @media (prefers-reduced-motion: no-preference) { .wp-fan.an { animation: wpdreh 3s linear infinite; } } @keyframes wpdreh { to { transform: rotate(360deg); } }
+  .wp-st { padding: .5rem 1.1rem; border-radius: 999px; font-weight: 700; white-space: nowrap; } .wp-st.ok { background: #1a7f55; color: #fff; } .wp-st.warn { background: #EF9F27; color: #2b1800; } .wp-st.err { background: #c22f2e; color: #fff; } .wp-st.info { background: var(--color-base-300); }
+  .wp-tabs { display: flex; gap: .5rem; overflow-x: auto; padding: 2px; } .wp-tabs button { flex: none; min-height: 2.6rem; padding: 0 1.1rem; border-radius: 999px; border: 1px solid var(--color-base-300); background: var(--color-base-100); font-weight: 600; font-size: .925rem; cursor: pointer; }
+  .wp-tabs button.on { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); }
+  .wp-k { border: 1px solid var(--color-base-300); border-radius: 1rem; padding: 1rem 1.1rem; background: var(--color-base-200); min-width: 0; } .wp-k .v { font-size: 1.85rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .wp-bar { height: 9px; border-radius: 5px; overflow: hidden; background: var(--color-base-300); margin: .35rem 0 .5rem; } .wp-bar i { display: block; height: 100%; background: #2a78d6; }
+  .wp-do { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.5rem; padding: .6rem 1rem; border: 1px solid var(--color-base-300); border-radius: .8rem; background: var(--color-base-100); cursor: pointer; } .wp-do:hover { border-color: var(--color-primary); }
+  .wp-r { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--color-base-300); } .wp-r:first-of-type { border-top: 0; }
+  .wp-fehlt { background: color-mix(in oklab, #EF9F27 14%, var(--color-base-200)); border-radius: 1rem; padding: 1.15rem 1.25rem; }
   /* Reiter Langzeit */
   .lz-k { text-align: left; border-radius: 1rem; padding: .8rem .95rem; background: var(--color-base-200); border: 2px solid transparent; display: flex; flex-direction: column; gap: .1rem; cursor: pointer; color: inherit; min-width: 0; }
   .lz-k:hover { border-color: color-mix(in oklab, currentColor 20%, transparent); }
@@ -150,27 +167,29 @@
   <div class="mx-auto max-w-screen-2xl px-3 sm:px-5 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
     <div class="flex items-center gap-3 mr-auto lg:mr-0">
       <div class="text-xl font-bold tracking-tight">WAGAEL</div>
-      <div class="hidden sm:block text-sm opacity-60">Wärmepumpe Linnich</div>
+      <div class="hidden sm:block text-sm opacity-60">Linnich</div>
     </div>
-    <nav role="tablist" class="tabs tabs-box tabs-sm sm:tabs-md order-last w-full overflow-x-auto flex-nowrap lg:order-none lg:w-auto lg:mx-auto" id="tabs">
-      <a role="tab" class="tab whitespace-nowrap" data-tab="overview">Übersicht</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="history">Verlauf</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="lang">Langzeit</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="day">Tagesablauf</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="solar">Solar</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="klima">Klima</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="diagnose">Diagnose</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="opt">Optimierung</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="config">Konfigurator</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="haus">🏠 Haus</a>
-      <a role="tab" class="tab whitespace-nowrap" data-tab="plant">Anlage<span id="fwBadge" class="badge badge-warning badge-sm ml-1 hidden" title="Software-Update für die Wärmepumpe verfügbar">Update</span></a>
-    </nav>
+    <div id="tabs" class="contents">
+      <nav id="navG" aria-label="Hauptmenü" class="tabs tabs-box tabs-sm sm:tabs-md order-last w-full overflow-x-auto flex-nowrap xl:order-none xl:w-auto xl:mx-auto"></nav>
+      <nav id="navS" aria-label="Untermenü" class="order-last w-full flex gap-1 overflow-x-auto xl:justify-center">
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="overview">Übersicht</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="plant">Wärmepumpe</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="day">Tagesablauf</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="history">Messkurven</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="lang">Langzeit</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="diagnose">Diagnose</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="opt">Optimierung</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="config">Einstellhilfe</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="solar">Solar</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="haus">Hausstrom</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="klima">Klima Halle</a>
+      </nav>
+    </div>
     <div class="flex items-center gap-2">
       <button id="anBtn" class="btn btn-ghost btn-sm btn-square" title="Anzeige anpassen" aria-label="Anzeige anpassen">⚙️</button>
       <span id="faultBadge" class="hidden badge badge-error badge-sm sm:badge-md font-semibold cursor-pointer" title="Fehlercode der Anlage – Details im Reiter Diagnose"></span>
       <span id="lastPoll" class="hidden text-xs sm:text-sm opacity-70 whitespace-nowrap tabular-nums"></span>
       <span id="autoBadge" class="badge badge-ghost badge-sm sm:badge-md">Automatik …</span>
-      <select id="theme" class="select select-sm w-32" title="Design"></select>
       <div id="linksBox" class="hidden dropdown dropdown-end">
         <div tabindex="0" role="button" class="btn btn-sm btn-ghost btn-circle" title="Links &amp; Verwaltung" aria-label="Links &amp; Verwaltung">🔗</div>
         <div tabindex="0" class="dropdown-content z-40 menu bg-base-200 rounded-box w-72 p-3 shadow mt-2 gap-1 max-h-[70vh] overflow-y-auto flex-nowrap">
@@ -182,6 +201,7 @@
         <div tabindex="0" role="button" class="btn btn-sm btn-ghost btn-circle" title="Konto">👤</div>
         <div tabindex="0" class="dropdown-content z-40 menu bg-base-200 rounded-box w-64 p-3 shadow mt-2 gap-2">
           <div class="text-xs opacity-70">Angemeldet als</div><div id="userEmail" class="text-sm font-medium break-all"></div>
+          <label class="text-xs opacity-70 mt-1">Design<select id="theme" class="select select-sm w-full mt-1"></select></label>
           <button id="logout" class="btn btn-sm btn-outline">Abmelden</button>
         </div>
       </div>
@@ -725,68 +745,32 @@
   <div id="hsRooms"><div class="empty">Lade …</div></div>
 </section>
 
-<section data-panel="plant" class="space-y-4 lg:space-y-6 hidden">
-  <div class="flex justify-end gap-2"><button class="btn btn-xs" data-klapp-alle="1">Alle aufklappen</button><button class="btn btn-xs" data-klapp-alle="0">Alle zuklappen</button></div>
-  <div class="grid gap-4 lg:grid-cols-2 items-start">
-    <div class="card bg-base-200"><div class="card-body p-4 sm:p-5">
-      <h2 class="card-title text-base">Stammdaten</h2>
-      <div class="overflow-x-auto"><table id="stamm" class="table table-sm kv"><tr><td class="empty">Lade …</td></tr></table></div>
-      <div class="dx">Ändern: Supabase → Table Editor → <b>hp_stammdaten</b></div>
-    </div></div>
-    <div class="card bg-base-200"><div class="card-body p-4 sm:p-5">
-      <h2 class="card-title text-base">IST-Einstellungen (live)</h2>
-      <div class="overflow-x-auto"><table id="ist" class="table table-sm kv"><tr><td class="empty">Lade …</td></tr></table></div>
-    </div></div>
+<section data-panel="plant" class="space-y-4 lg:space-y-5 hidden">
+  <div class="wp-hero">
+    <svg viewBox="0 0 132 112" role="img" aria-label="Wärmepumpe"><rect x="6" y="8" width="120" height="90" rx="9" fill="var(--color-base-100)" stroke="currentColor" stroke-width="3"></rect><circle cx="50" cy="53" r="33" fill="none" stroke="currentColor" stroke-width="3"></circle><g id="wpFan" class="wp-fan"><circle cx="50" cy="53" r="31" fill="#1D9E75" fill-opacity=".16"></circle><path d="M50 53c-4-13 2-24 11-25 4 10-1 20-11 25zM50 53c13-3 24 3 24 12-10 4-20-2-24-12zM50 53c3 13-3 24-12 24-5-9 1-20 12-24zM50 53c-13 4-24-2-25-11 10-5 20 1 25 11z" fill="#1D9E75"></path></g><circle cx="50" cy="53" r="5" fill="currentColor"></circle><path d="M97 26h18M97 36h18M97 46h18M97 56h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path><path d="M20 98v8M112 98v8" stroke="currentColor" stroke-width="6" stroke-linecap="round"></path></svg>
+    <div class="flex-1 min-w-[15rem]"><h1 class="text-2xl font-bold leading-tight">Deine Wärmepumpe</h1><div id="wpName" class="text-sm opacity-75"></div><div id="wpNow" class="mt-2 text-base"><span class="opacity-60">Lade …</span></div></div>
+    <div class="flex flex-col gap-1 items-start sm:items-end"><span id="wpPill" class="wp-st info">…</span><span id="wpAge" class="text-xs opacity-70"></span></div>
   </div>
-  <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-3">
-    <h2 class="card-title text-base">✍️ Von Hand gepflegte Einstellungen</h2>
-    <div class="dx">Diese Werte meldet die Anlage nicht an SmartThings. Am Bedienteil bzw. in der App ablesen und hier eintragen. WAGAEL verstellt damit nichts an der Anlage.</div>
-    <div id="hwListe" class="text-sm"><span class="opacity-60">Lade …</span></div>
-    <form id="hwForm" class="hidden rounded-box border border-base-300 bg-base-100 p-4 space-y-3">
-      <div class="font-semibold" id="hwTitel"></div>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <label class="text-sm" id="hwNameBox">Einstellung<input id="hwName" maxlength="80" class="input input-bordered input-sm w-full mt-1" placeholder="z. B. Zeitprogramm Warmwasser"></label>
-        <label class="text-sm">Wert jetzt<input id="hwWert" maxlength="200" required class="input input-bordered input-sm w-full mt-1"></label>
-        <label class="text-sm">Gilt seit<input id="hwAb" type="datetime-local" required class="input input-bordered input-sm w-full mt-1"></label>
-        <label class="text-sm" id="hwVorBox">Vorher (leer lassen, wenn unbekannt)<input id="hwVor" maxlength="200" class="input input-bordered input-sm w-full mt-1"></label>
-        <label class="text-sm">Notiz (freiwillig)<input id="hwNotiz" maxlength="200" class="input input-bordered input-sm w-full mt-1"></label>
-      </div>
-      <div class="flex flex-wrap gap-2"><button type="submit" class="btn btn-sm btn-primary">Speichern</button><button type="button" id="hwAbbr" class="btn btn-sm">Abbrechen</button></div>
-    </form>
-    <div id="hwMsg" class="text-sm"></div>
-  </div></div>
-  <div class="grid gap-4 xl:grid-cols-2 items-start">
-    <div class="card bg-base-200"><div class="card-body p-4 sm:p-5">
-      <h2 class="card-title text-base">Änderungsprotokoll</h2>
-      <div id="slogF" class="flex gap-1"><button class="btn btn-xs btn-primary" data-slog="7">7 Tage</button><button class="btn btn-xs" data-slog="30">30 Tage</button><button class="btn btn-xs" data-slog="0">Alle</button></div>
-      <div class="overflow-x-auto"><table class="table table-sm">
-        <thead><tr><th>Zeitpunkt</th><th>Einstellung</th><th>vorher</th><th>nachher</th></tr></thead>
-        <tbody id="slog"><tr><td colspan="4" class="empty">Lade …</td></tr></tbody>
-      </table></div>
-    </div></div>
-    <div class="card bg-base-200"><div class="card-body p-4 sm:p-5">
-      <h2 class="card-title text-base">Alle Einstellwerte (FSV)</h2>
-      <div class="overflow-x-auto"><table id="fsvTable" class="table table-sm"></table></div>
-      <div class="dx">Beschreibungen nur für bekannte Werte – übrige in der Samsung-Installationsanleitung.</div>
-    </div></div>
-  </div>
-  <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-3">
-    <div class="flex flex-wrap items-center gap-2 justify-between">
-      <h2 class="card-title text-base">🧯 Fehlerprotokoll – wie stabil läuft WAGAEL?</h2>
-      <div class="flex flex-wrap gap-2 items-center">
-        <select id="erDays" class="select select-bordered select-xs"><option value="1">24 Std.</option><option value="7" selected>7 Tage</option><option value="30">30 Tage</option><option value="90">90 Tage</option></select>
-        <button id="erCopy" class="btn btn-xs">Kopieren</button>
-      </div>
+  <div id="wpWarum" class="space-y-2 empty:hidden"></div>
+  <nav id="wpTabs" class="wp-tabs" aria-label="Bereiche der Wärmepumpe"><button type="button" data-wpt="start">Überblick</button><button type="button" data-wpt="einst">Einstellungen</button><button type="button" data-wpt="alarme">Alarme</button><button type="button" data-wpt="aend">Änderungen</button><button type="button" data-wpt="geraet">Gerät &amp; Service</button></nav>
+
+  <div data-wp="start" class="space-y-4">
+    <div id="wpTiles" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"></div>
+    <div class="grid gap-4 lg:grid-cols-2 items-start">
+      <div class="wp-k"><h2 class="font-semibold text-lg mb-3">Was möchtest du tun?</h2><div id="wpTodo" class="space-y-2"></div></div>
+      <div id="wpFehlt" class="wp-fehlt"></div>
     </div>
-    <div id="erSum" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-    <div class="overflow-x-auto"><table class="table table-sm">
-      <thead><tr><th>Quelle</th><th>Meldung</th><th class="text-right">Anzahl</th><th>zuerst</th><th>zuletzt</th><th>Geräte · Version</th></tr></thead>
-      <tbody id="erRows"><tr><td colspan="6" class="empty">Lade …</td></tr></tbody></table></div>
-    <div class="dx">Seite = Fehler im Browser (iPad/Mac) · Laden = ein Bereich konnte keine Daten holen · Automatik = Fehler der 5-Minuten-Abfrage bei SmartThings · PV = Fehler der FoxESS-Abfrage (Edge Function „fox“). Gleiche Meldungen sind zusammengefasst. Einrichtung: 12_fehlerprotokoll.sql.</div>
-  </div></div>
-  <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-3">
+  </div>
+
+  <div data-wp="einst" class="space-y-4 hidden">
+    <div id="wpEinst" class="grid gap-4 lg:grid-cols-2 items-start"></div>
+    <div class="dx">Verstellen kannst du die Wärmepumpe nur am Bedienteil oder in der SmartThings-App. „Eintragen“ und „Ändern“ hier heißt: WAGAEL merkt sich, was dort eingestellt ist.</div>
+  </div>
+
+  <div data-wp="alarme" class="space-y-4 hidden">
+    <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-3">
     <div class="flex flex-wrap items-center gap-2 justify-between">
-      <h2 class="card-title text-base">🔔 Alarme – Soll-Zustand festlegen</h2>
+      <h2 class="card-title text-base">🔔 Schick mir eine Nachricht, wenn …</h2>
       <div class="flex flex-wrap gap-2"><button id="alTest" class="btn btn-sm">📨 Telegram-Test senden</button><button id="alSave" class="btn btn-sm btn-primary">Speichern</button></div>
     </div>
     <div id="alInfo" class="text-sm"></div>
@@ -799,7 +783,7 @@
     <div id="alMsg" class="text-sm"></div>
     <div class="dx">Weicht die Anlage vom Soll ab, kommt sofort eine Telegram-Nachricht von @wagael_bot – und noch eine, wenn sie wieder stimmt. Soll leer lassen = keine Überwachung. Einrichtung: 08_alarme.sql.</div>
   </div></div>
-  <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-3">
+    <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-3">
     <div class="flex flex-wrap items-center gap-2 justify-between">
       <h2 class="card-title text-base">🎯 Eigene Alarme</h2>
       <button id="eaNeu" class="btn btn-sm">+ Neue Regel</button>
@@ -830,6 +814,79 @@
     <div id="eaMsg" class="text-sm"></div>
     <div class="dx">Geprüft wird alle 10 Minuten. „Älter als“ in Tagen – 0,5 = 12 Stunden. „Jetzt testen“ zeigt nur den aktuellen Wert, es wird nichts gesendet. Einrichtung: 35_eigene_alarme.sql.</div>
   </div></div>
+  </div>
+
+  <div data-wp="aend" class="space-y-4 hidden">
+    <div class="card bg-base-200"><div class="card-body p-4 sm:p-5">
+      <h2 class="card-title text-base">Was wurde wann geändert?</h2>
+      <div id="slogF" class="flex gap-1"><button class="btn btn-xs btn-primary" data-slog="7">7 Tage</button><button class="btn btn-xs" data-slog="30">30 Tage</button><button class="btn btn-xs" data-slog="0">Alle</button></div>
+      <div class="overflow-x-auto"><table class="table table-sm">
+        <thead><tr><th>Zeitpunkt</th><th>Einstellung</th><th>vorher</th><th>nachher</th></tr></thead>
+        <tbody id="slog"><tr><td colspan="4" class="empty">Lade …</td></tr></tbody>
+      </table></div>
+    </div></div>
+    <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-3">
+    <h2 class="card-title text-base">✍️ Von Hand gepflegte Einstellungen</h2>
+    <div class="dx">Diese Werte meldet die Anlage nicht an SmartThings. Am Bedienteil bzw. in der App ablesen und hier eintragen. WAGAEL verstellt damit nichts an der Anlage.</div>
+    <div id="hwListe" class="text-sm"><span class="opacity-60">Lade …</span></div>
+    <form id="hwForm" class="hidden rounded-box border border-base-300 bg-base-100 p-4 space-y-3">
+      <div class="font-semibold" id="hwTitel"></div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="text-sm" id="hwNameBox">Einstellung<input id="hwName" maxlength="80" class="input input-bordered input-sm w-full mt-1" placeholder="z. B. Zeitprogramm Warmwasser"></label>
+        <label class="text-sm">Wert jetzt<input id="hwWert" maxlength="200" required class="input input-bordered input-sm w-full mt-1"></label>
+        <label class="text-sm">Gilt seit<input id="hwAb" type="datetime-local" required class="input input-bordered input-sm w-full mt-1"></label>
+        <label class="text-sm" id="hwVorBox">Vorher (leer lassen, wenn unbekannt)<input id="hwVor" maxlength="200" class="input input-bordered input-sm w-full mt-1"></label>
+        <label class="text-sm">Notiz (freiwillig)<input id="hwNotiz" maxlength="200" class="input input-bordered input-sm w-full mt-1"></label>
+      </div>
+      <div class="flex flex-wrap gap-2"><button type="submit" class="btn btn-sm btn-primary">Speichern</button><button type="button" id="hwAbbr" class="btn btn-sm">Abbrechen</button></div>
+    </form>
+    <div id="hwMsg" class="text-sm"></div>
+  </div></div>
+  </div>
+
+  <div data-wp="geraet" class="space-y-4 hidden">
+    <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="card-title text-base">Für den Kundendienst</h2><button type="button" id="wpKopie" class="btn btn-sm">Alles kopieren</button></div>
+      <div id="wpGeraet" class="text-sm"></div>
+    </div></div>
+    <div id="wpTechnik" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2"><div><div class="font-semibold">Technik für Fortgeschrittene</div><div class="text-sm opacity-70">Brauchst du im Alltag nicht.</div></div>
+        <div class="flex gap-2"><button class="btn btn-xs" data-klapp-alle="1">Alle aufklappen</button><button class="btn btn-xs" data-klapp-alle="0">Alle zuklappen</button></div></div>
+      <div class="card bg-base-200"><div class="card-body p-4 sm:p-5">
+      <h2 class="card-title text-base">IST-Einstellungen (live)</h2>
+      <div class="overflow-x-auto"><table id="ist" class="table table-sm kv"><tr><td class="empty">Lade …</td></tr></table></div>
+    </div></div>
+      <div class="card bg-base-200"><div class="card-body p-4 sm:p-5">
+      <h2 class="card-title text-base">Alle Einstellwerte (FSV)</h2>
+      <div class="overflow-x-auto"><table id="fsvTable" class="table table-sm"></table></div>
+      <div class="dx">Beschreibungen nur für bekannte Werte – übrige in der Samsung-Installationsanleitung.</div>
+    </div></div>
+      <div class="card bg-base-200"><div class="card-body p-4 sm:p-5">
+      <h2 class="card-title text-base">Stammdaten</h2>
+      <div class="overflow-x-auto"><table id="stamm" class="table table-sm kv"><tr><td class="empty">Lade …</td></tr></table></div>
+      <div class="dx">Grundlage für die Berechnungen. Ändern: Supabase → Table Editor → <b>hp_stammdaten</b></div>
+    </div></div>
+      <div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-3">
+    <div class="flex flex-wrap items-center gap-2 justify-between">
+      <h2 class="card-title text-base">🧯 Fehlerprotokoll – wie stabil läuft WAGAEL?</h2>
+      <div class="flex flex-wrap gap-2 items-center">
+        <select id="erDays" class="select select-bordered select-xs"><option value="1">24 Std.</option><option value="7" selected>7 Tage</option><option value="30">30 Tage</option><option value="90">90 Tage</option></select>
+        <button id="erCopy" class="btn btn-xs">Kopieren</button>
+      </div>
+    </div>
+    <div id="erSum" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+    <div class="overflow-x-auto"><table class="table table-sm">
+      <thead><tr><th>Quelle</th><th>Meldung</th><th class="text-right">Anzahl</th><th>zuerst</th><th>zuletzt</th><th>Geräte · Version</th></tr></thead>
+      <tbody id="erRows"><tr><td colspan="6" class="empty">Lade …</td></tr></tbody></table></div>
+    <div class="dx">Seite = Fehler im Browser (iPad/Mac) · Laden = ein Bereich konnte keine Daten holen · Automatik = Fehler der 5-Minuten-Abfrage bei SmartThings · PV = Fehler der FoxESS-Abfrage (Edge Function „fox“). Gleiche Meldungen sind zusammengefasst. Einrichtung: 12_fehlerprotokoll.sql.</div>
+  </div></div>
+    </div>
+  </div>
+  <dialog id="sdDlg" class="modal"><div class="modal-box max-w-md">
+    <h3 id="sdTitel" class="font-bold text-lg"></h3><p id="sdHilfe" class="text-sm opacity-75 mt-1"></p>
+    <form id="sdForm" class="mt-3 space-y-3"><input id="sdWert" maxlength="200" required class="input input-bordered w-full" aria-labelledby="sdTitel"><div id="sdMsg" class="text-sm"></div>
+      <div class="flex gap-2"><button type="submit" class="btn btn-primary btn-sm">Speichern</button><button type="button" id="sdAbbr" class="btn btn-sm">Abbrechen</button></div></form>
+  </div></dialog>
 </section>
 
 </main>
@@ -875,7 +932,7 @@
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-12-17b";
+  const APP_VERSION = "2026-12-17c";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -1832,7 +1889,7 @@
   document.querySelectorAll("#slogF [data-slog]").forEach(b => b.addEventListener("click", () => { slogTage = +b.dataset.slog; slogZeig(); }));
 
   // Anlage: Karten zuklappbar, Zustand je Gerät gemerkt
-  const KLAPP = [["stamm", "stamm", false], ["ist", "ist", true], ["hand", "hwListe", true], ["slog", "slog", true], ["fsv", "fsvTable", false], ["fehler", "erDays", false], ["alarme", "alTest", true], ["eigene", "eaNeu", true]];
+  const KLAPP = [["stamm", "stamm", false], ["ist", "ist", false], ["fsv", "fsvTable", false], ["fehler", "erDays", false]];
   let klappZust = {};
   try { klappZust = JSON.parse(localStorage.getItem("wagael_klapp") || "{}"); } catch (e) {}
   function klappSetz(card, offen) {
@@ -1867,7 +1924,7 @@
     const out = devOut ?? hp?.outdoor_temp;
     const ver = (m["samsungce.softwareVersion"]?.versions?.value || []).map(v => v.versionNumber).join(", ");
     const ident = m["samsungce.deviceIdentification"] || {};
-    // Firmware-Update: SmartThings meldet es bei jeder Abfrage mit – Badge am Reiter „Anlage“
+    // Firmware-Update: SmartThings meldet es bei jeder Abfrage mit – Badge am Menüpunkt „Wärmepumpe“
     const fwNr = m.ocf?.mnfv?.value, fwUpd = String(m["samsungce.softwareUpdate"]?.newVersionAvailable?.value) === "true";
     $("fwBadge")?.classList.toggle("hidden", !fwUpd);
 
@@ -1912,6 +1969,7 @@
     $("ist").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
 
     slogRows = logRows; slogZeig();
+    wpD.geraet = { fw: ver || null, wlan: fwNr || null, upd: fwUpd, kennung: ident.binaryId?.value ?? null }; drawWp();
     klappSum("stamm", (ident.description?.value ? hsEsc(ident.description.value) : `${stamm.length + auto.length} Einträge`) + (fwUpd ? ' · <span class="badge badge-warning badge-sm">Update</span>' : ""));
     klappSum("ist", `Warmwasser ${valDE(LIVE.dhwMode)} · Heizkreis 1 ${valDE(i1.switch?.switch?.value)}`);
 
@@ -2001,7 +2059,7 @@
       const p = roomPlan(meas, target);
       const extra = [];
       if (Math.abs(p.dRoom) < 0.3) {
-        out = card("Raumtemperatur passt", `Gemessen ${fmt(meas)} °C, Wunsch ${fmt(target)} °C – keine Änderung nötig.`, [], ["Weiter beobachten; Konfigurator nach Wetterwechsel erneut nutzen."]);
+        out = card("Raumtemperatur passt", `Gemessen ${fmt(meas)} °C, Wunsch ${fmt(target)} °C – keine Änderung nötig.`, [], ["Weiter beobachten; Einstellhilfe nach Wetterwechsel erneut nutzen."]);
       } else {
         const lower = p.dFlow < 0;
         const cr = curveRows(p.dFlow, p.dFlow,
@@ -2014,8 +2072,8 @@
         out = card(goal === "eco" ? "Möglichst sparsam – Schritt 1: Heizkurve" : `Raumtemperatur ${fmt(meas)} → ${fmt(target)} °C`,
           `Vorlauf ${p.dFlow > 0 ? "+" : ""}${p.dFlow} K${p.capped ? " (auf 3 K pro Durchgang begrenzt – danach erneut prüfen)" : ""}.`,
           rows,
-          [effect, `<b>Prüfen am ${checkDate(3)}</b>: Raumtemperatur messen, Wert in den Stammdaten aktualisieren, Konfigurator erneut aufrufen.`,
-           "Vorher die alten Werte notieren (stehen oben unter IST-Einstellungen)."],
+          [effect, `<b>Prüfen am ${checkDate(3)}</b>: Raumtemperatur messen, Wert unter Wärmepumpe → Einstellungen eintragen, Einstellhilfe erneut aufrufen.`,
+           "Vorher die alten Werte notieren (stehen unter Wärmepumpe → Einstellungen)."],
           [cr.warn]);
       }
       if (goal === "eco") {
@@ -2047,7 +2105,7 @@
         ["Warmwasser-Soll", "Bedienteil → Warmwasser → Solltemperatur (oder SmartThings-App)", `${L.dhwSet ?? "?"} °C`, `${tt} °C`, tt < 45 ? "Unter 45 °C kann es bei längerem Duschen knapp werden" : "45–50 °C reichen im Alltag"],
         ["Warmwasser-Modus", "Bedienteil → Warmwasser → Betriebsart", L.dhwMode ?? "?", "eco", "Eco = nur Wärmepumpe (laut Samsung-Beschreibung), langsamer aber sparsamer"],
         ["Zeitprogramm Warmwasser", "Bedienteil → Zeitprogramm → Warmwasser", "nicht lesbar", time === "any" ? "kein Zeitfenster" : `${time.replace("-", ":00–")}:00`, time === "any" ? "Lädt bei Bedarf – auch nachts" : "Tagsüber ist die Außenluft wärmer (besserer Wirkungsgrad) und PV-Strom verfügbar"],
-      ], ["Die Tabelle „Warmwasser-Ladungen“ im Verlauf zeigt ab morgen, ob die Ladungen ins neue Zeitfenster gewandert sind.", tt < 50 ? "Legionellenschutz dann unbedingt 1× pro Woche aktiv lassen (Ziel „Legionellen“)." : ""]);
+      ], ["Die Tabelle „Warmwasser-Ladungen“ unter Verlauf → Messkurven zeigt ab morgen, ob die Ladungen ins neue Zeitfenster gewandert sind.", tt < 50 ? "Legionellenschutz dann unbedingt 1× pro Woche aktiv lassen (Ziel „Legionellen“)." : ""]);
     }
 
     if (goal === "legio") {
@@ -2124,6 +2182,8 @@
     else if (hk1On) { season = "Winterbetrieb"; seasonSub = "Heizung + Warmwasser"; seasonTone = "ok"; }
     else { season = "Sommerbetrieb"; seasonSub = "nur Warmwasser, Heizung aus"; seasonTone = "info"; }
 
+    wpD.state = { plantOn, hk1On, hkMode, running, defrost, valve: hp.hp_valve, temp: hp.temperature, ziel: hp.setpoint, flow: hp.hp_flow_temp, target, out, dhwMode, booster, boosterTs: m["samsungce.ehsBoosterHeater"]?.status?.timestamp, away, t: hp.captured_at ? new Date(hp.captured_at).getTime() : null };
+    drawWp();
     // Was passiert gerade?
     let nowIcon, nowText, nowSub, nowTone;
     if (!plantOn) { nowIcon = "⏻"; nowText = "Anlage ausgeschaltet"; nowSub = "Keine Heizung, kein Warmwasser."; nowTone = "err"; }
@@ -2968,11 +3028,139 @@
   $("lzTiles").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { lzMet = b.dataset.m; drawLang(); $("lzTiles").querySelector(`[data-m="${lzMet}"]`)?.focus({ preventScroll: true }); } });
   $("lzRanges").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { lzRange = +b.dataset.r; drawLang(); } });
 
+  // ---------- Reiter „Wärmepumpe“: Überblick, Einstellungen in Alltagssprache, Gerät & Service ----------
+  // Sammelt, was loadState, loadAlarms, loadLegio, loadAnlage und loadHand ohnehin laden; jede davon ruft am Ende drawWp() auf.
+  const wpD = {};
+  const WP_TAGE = ["sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag"];
+  const wpLeer = (v) => v == null || /^\s*(\?|–|-)?\s*$/.test(String(v));
+  const wpHand = (k) => [...hwVon(k)].reverse().find(x => new Date(x.gilt_ab).getTime() <= Date.now());
+  const wpDat = (t) => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+  function wpTab(n) {
+    document.querySelectorAll("#wpTabs [data-wpt]").forEach(b => { b.classList.toggle("on", b.dataset.wpt === n); b.setAttribute("aria-pressed", b.dataset.wpt === n); });
+    document.querySelectorAll("[data-wp]").forEach(p => p.classList.toggle("hidden", p.dataset.wp !== n));
+  }
+  $("wpTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-wpt]"); if (b) wpTab(b.dataset.wpt); });
+  wpTab("start");
+  // Datum des letzten Messwerts aus „22 °C (15.11.2026)“
+  function wpRaum() {
+    const v = STAMM["Raumtemperatur gemessen"], d = /(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(v || "");
+    return { v: wpLeer(v) ? null : numIn(v), t: d ? new Date(+d[3], d[2] - 1, +d[1]).getTime() : null };
+  }
+  // nächster Legionellenlauf: eingetragener Wochentag, sonst eine Woche nach dem letzten erkannten Lauf
+  function wpLegio() {
+    const L = wpD.legio, tag = wpHand("Legionellenschutz Wochentag")?.wert.toLowerCase(), zeit = wpHand("Legionellenschutz Startzeit")?.wert, aus = /^(aus|nein|0|off)$/i.test(wpHand("Legionellenschutz an/aus")?.wert || "");
+    const letzter = L?.t ? `Letzter Lauf ${wpDat(L.t)}, ${fmt(L.peak, 0)} °C` : L ? "Noch kein Lauf erkannt" : "";
+    if (aus) return { v: "Aus", a: "laut deinem Eintrag", b: letzter, s: "warn" };
+    if (L?.faellig) return { v: "Überfällig", a: "Seit über 8 Tagen kein Lauf erkannt", b: letzter, s: "warn" };
+    const i = WP_TAGE.findIndex(x => tag?.startsWith(x)), h0 = new Date(); h0.setHours(0, 0, 0, 0);
+    let n = null; if (i >= 0) { n = new Date(h0); n.setDate(n.getDate() + (i - n.getDay() + 7) % 7); } else if (L?.t) { n = new Date(L.t); n.setDate(n.getDate() + 7); n.setHours(0, 0, 0, 0); }
+    if (!n) return { v: "–", a: letzter || "Lade …", b: "", s: null };
+    const d = Math.round((n - h0) / 864e5), heiss = L?.peak >= 58 ? " Das Wasser ist dann sehr heiß." : "";
+    return { v: d <= 0 ? "Heute" : d === 1 ? "Morgen" : n.toLocaleDateString("de-DE", { weekday: "long" }), a: i >= 0 ? `Jeden ${n.toLocaleDateString("de-DE", { weekday: "long" })}${zeit ? `, ${zeit}${/uhr/i.test(zeit) ? "" : " Uhr"}` : ""}` : "voraussichtlich, eine Woche nach dem letzten Lauf", b: letzter + "." + heiss, s: null };
+  }
+  function drawWp() {
+    const S = wpD.state, esc = hsEsc, G = wpD.geraet || {};
+    // Kopf
+    const typ = STAMM["Hersteller / Typ"], kw = STAMM["Nennleistung"], seit = STAMM["Inbetriebnahme"];
+    $("wpName").textContent = [typ, kw].filter(x => !wpLeer(x)).join(", ") + (wpLeer(seit) ? "" : ` · in Betrieb seit ${seit}`);
+    if (!S) return;
+    const draussen = S.out != null ? ` Draußen sind es ${fmt(S.out, 0)} °C.` : "", alter = S.t ? Math.round((Date.now() - S.t) / 60000) : null, frisch = alter != null && alter <= 30;
+    const tut = !S.plantOn ? "Sie ist <b>ausgeschaltet</b>." : S.defrost ? "Sie <b>taut gerade ab</b>. Das ist bei Kälte normal und dauert nur wenige Minuten." : S.valve === "tank" && S.running ? "Sie <b>macht gerade Warmwasser</b>."
+      : S.running && S.hk1On ? (S.hkMode === "cool" ? "Sie <b>kühlt das Haus</b>." : "Sie <b>heizt gerade das Haus</b>.") : "Sie <b>macht gerade Pause</b>. Es ist warm genug.";
+    $("wpNow").innerHTML = frisch ? tut + draussen : `<span class="opacity-75">Letzter bekannter Stand:</span> ${tut}${draussen}`;
+    $("wpFan").classList.toggle("an", frisch && S.plantOn && S.running);
+    $("wpAge").textContent = S.t ? `Stand ${new Date(S.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr${alter > 1440 ? ` vom ${wpDat(S.t)}` : ""}` : "";
+    // Ist alles in Ordnung?
+    const lg = wpLegio(), W = [];
+    (wpD.codes || []).forEach(c => { const f = FAULTS.find(x => x.c === c); W.push(["err", `Störung ${c}`, f ? `${f.m} – ${f.a}` : "Fehlercode der Wärmepumpe.", "Erklärung ansehen", "fehler:" + c]); });
+    if (!frisch) W.push(["warn", "Keine aktuellen Daten", `Der letzte Wert ist ${alter == null ? "unbekannt" : alter < 120 ? alter + " Minuten" : Math.round(alter / 60) + " Stunden"} alt. Meist ist der SmartThings-Zugang abgelaufen.`, "Zugang erneuern", "token"]);
+    if (!S.plantOn) W.push(["warn", "Ausgeschaltet", "Keine Heizung und kein Warmwasser.", "", ""]);
+    if (S.booster) W.push(["warn", "Heizstab läuft", "Er braucht etwa dreimal so viel Strom wie die Wärmepumpe. Beim Legionellenschutz ist das normal.", "Tagesablauf ansehen", "tab:day"]);
+    if (lg.s === "warn") W.push(["warn", "Legionellenschutz prüfen", lg.v === "Aus" ? "Laut deinem Eintrag ist er ausgeschaltet." : "Seit über 8 Tagen war das Warmwasser nicht mehr heiß genug.", "Einzelheiten ansehen", "tab:diagnose"]);
+    if (frisch && S.dhwMode && S.dhwMode !== "eco") W.push(["warn", "Nicht im Sparbetrieb", `Das Warmwasser steht auf ${esc(String(S.dhwMode).toUpperCase())} statt ECO. Dabei darf der teure Heizstab mitlaufen.`, "", ""]);
+    const p = $("wpPill"), geladen = wpD.codes && wpD.legio, st = W.some(x => x[0] === "err") ? "err" : W.length ? "warn" : geladen ? "ok" : "info";
+    p.className = "wp-st " + st; p.textContent = st === "ok" ? "✓ Alles in Ordnung" : st === "info" ? "Prüfe …" : st === "err" || W.length === 1 ? W[0][1] : `${W.length} Hinweise`;
+    p.title = st === "ok" ? "Keine Störung, Daten aktuell, Heizstab aus, Sparbetrieb an, Legionellenschutz lief" : "";
+    $("wpWarum").innerHTML = W.map(x => `<div class="alert ${x[0] === "err" ? "alert-error" : "alert-warning"} py-2"><span class="flex-1"><b>${esc(x[1])}</b><br><span class="text-sm">${x[2]}</span></span>${x[3] ? `<button type="button" class="btn btn-sm" data-wpgo="${esc(x[4])}">${x[3]}</button>` : ""}</div>`).join("");
+    // Kacheln
+    const k = (t, v, a, b, extra = "") => `<div class="wp-k"><h2 class="text-sm font-semibold opacity-70">${t}</h2><div class="v">${v}</div>${extra}<div class="text-sm">${a}</div><div class="text-sm opacity-70">${b}</div></div>`;
+    const ant = S.temp != null && S.ziel ? Math.max(3, Math.min(100, S.temp / S.ziel * 100)) : 0, dF = S.flow != null && S.target != null ? S.flow - S.target : null;
+    $("wpTiles").innerHTML = [
+      k("Warmwasser", S.temp != null ? `${fmt(S.temp)} °C` : "–", `Ziel ${S.ziel ?? "?"} °C`, S.dhwMode === "eco" ? "Sparbetrieb (ECO)" : esc(DHW_MODE[S.dhwMode]?.[1] ?? S.dhwMode ?? ""), `<div class="wp-bar"><i style="width:${ant}%"></i></div>`),
+      k("Heizung", S.hk1On ? (S.hkMode === "cool" ? "Kühlt" : "An") : "Aus", S.hk1On && S.flow != null ? `Heizwasser ${fmt(S.flow)} °C` : "nur Warmwasser", S.hk1On && S.target != null ? `Soll gerade ${fmt(S.target)} °C${dF != null && S.running && S.valve !== "tank" ? (Math.abs(dF) <= 2.5 ? ", das passt" : dF > 0 ? ", etwas wärmer" : ", heizt noch auf") : ""}` : ""),
+      k("Heizstab (teuer)", S.booster ? "Läuft" : "Aus", S.booster ? "braucht viel Strom" : "Gut so", S.boosterTs ? `Zuletzt geschaltet: ${new Date(S.boosterTs).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} Uhr` : ""),
+      k("Legionellenschutz", esc(lg.v), esc(lg.a), esc(lg.b)),
+    ].join("");
+    $("wpTodo").innerHTML = [["Es ist zu warm oder zu kalt", "Sagt dir, was du wo einstellen musst", "tab:config"], ["Ich habe etwas verstellt", "Änderung mit Datum festhalten", "wp:aend"], ["Ich will gewarnt werden", "Nachrichten aufs Handy ein- und ausschalten", "wp:alarme"], ["Der Kundendienst kommt", "Alle Gerätedaten auf einen Blick", "wp:geraet"]]
+      .map(([a, b, go]) => `<button type="button" class="wp-do" data-wpgo="${go}"><span><b>${a}</b><br><span class="text-sm opacity-70">${b}</span></span><span aria-hidden="true" class="text-xl">→</span></button>`).join("");
+    // Was fehlt noch?
+    const R = wpRaum(), F = [], alt = R.t ? (Date.now() - R.t) / 864e5 : null;
+    if (R.v == null || alt == null || alt > 21) F.push(["Raumtemperatur messen", R.v == null ? "Noch kein Wert eingetragen." : `Der letzte Wert (${fmt(R.v, 1).replace(",0", "")} °C) ist ${R.t ? "vom " + wpDat(R.t) : "ohne Datum"}.`, "sd:Raumtemperatur gemessen"]);
+    const lf = hwDa ? HW_FEST.filter(x => x[0].startsWith("Legio") && !wpHand(x[0])) : [];
+    if (lf.length) F.push(["Legionellenschutz eintragen", `Es fehlt: ${lf.map(x => x[0].replace("Legionellenschutz ", "")).join(", ")}. Die Anlage meldet das nicht selbst.`, "wp:einst"]);
+    if (hwDa && !wpHand("Zirkulationspumpe Laufzeiten")) F.push(["Zeiten der Zirkulationspumpe eintragen", "Stehen in der App der Zeitschaltuhr.", "hand:Zirkulationspumpe Laufzeiten"]);
+    ["Seriennummer", "Bedienteil"].filter(x => wpLeer(STAMM[x])).forEach(x => F.push([`${x} ergänzen`, "Danach fragt der Kundendienst oft.", "sd:" + x]));
+    $("wpFehlt").classList.toggle("hidden", !F.length);
+    $("wpFehlt").innerHTML = `<h2 class="font-semibold text-lg">Hier fehlt noch etwas</h2><div class="text-sm opacity-75 mb-2">Nicht dringend, macht WAGAEL aber genauer.</div>` + F.map(x => `<div class="wp-r"><span><b>${x[0]}</b><br><span class="text-sm opacity-80">${esc(x[1])}</span></span><button type="button" class="btn btn-sm" data-wpgo="${esc(x[2])}">Eintragen</button></div>`).join("");
+    // Einstellungen
+    const fs = (id) => LIVE?.fsv?.[id]?.value, letzt = (key) => { const x = slogRows.find(y => y.setting === key && y.old_value != null); return x ? `zuletzt geändert am ${wpDat(x.ts)}` : ""; };
+    const z = (n, v, sub, go, knopf = "Ändern") => `<div class="wp-r"><span>${n}${sub ? `<br><span class="text-xs opacity-70">${sub}</span>` : ""}</span><span class="text-right"><b>${v}</b>${go ? `<br><button type="button" class="text-xs underline opacity-70" data-wpgo="${esc(go)}">${knopf}</button>` : ""}</span></div>`;
+    const hz = (key, n) => { const x = wpHand(key); return z(n, x ? esc(x.wert) : '<span class="font-normal opacity-60">fehlt noch</span>', x ? `gilt seit ${wpDat(x.gilt_ab)}` : "", hwDa ? "hand:" + key : "", x ? "Ändern" : "Eintragen"); };
+    const gr = (t, h) => `<div class="wp-k"><h2 class="font-semibold text-lg mb-1">${t}</h2>${h}</div>`, join = (...a) => a.filter(Boolean).join(" · ");
+    const andere = [...new Set(hwRows.map(x => x.einstellung))].filter(x => !HW_FEST.some(y => y[0] === x));
+    $("wpEinst").innerHTML = [
+      gr("Heizung", z("Heizung", S.hk1On ? "An" : "Aus", letzt("Heizkreis 1")) + (fs("2021") != null ? z("Heizwasser bei Kälte", `${fs("2021")} °C`, join(`wenn es draußen ${fs("2011")} °C hat`, letzt("FSV 2021"))) + z("Heizwasser bei mildem Wetter", `${fs("2022")} °C`, join(`wenn es draußen ${fs("2012")} °C hat`, letzt("FSV 2022"))) : "")
+        + z("Wunschtemperatur im Raum", esc(STAMM["Raum-Wunschtemperatur"] ?? "–"), "", "sd:Raum-Wunschtemperatur") + z("Im Raum gemessen", R.v != null ? `${fmt(R.v, 1).replace(",0", "")} °C` : "–", R.t ? `am ${wpDat(R.t)}` : "", "sd:Raumtemperatur gemessen", "Neu messen") + (S.away ? z("Abwesenheit", "Aktiv", "Anlage im Sparbetrieb") : "")),
+      gr("Legionellenschutz", HW_FEST.filter(x => x[0].startsWith("Legio")).map(x => hz(x[0], x[0].replace("Legionellenschutz ", "").replace("an/aus", "An oder aus"))).join("")),
+      gr("Warmwasser", z("Zieltemperatur", S.ziel != null ? `${S.ziel} °C` : "–", letzt("Warmwasser-Soll")) + z("Betriebsart", esc(DHW_MODE[S.dhwMode]?.[0] ?? S.dhwMode ?? "–"), join(esc(DHW_MODE[S.dhwMode]?.[1] ?? ""), letzt("Warmwasser-Modus")))),
+      gr("Zirkulationspumpe", hz("Zirkulationspumpe Laufzeiten", "Laufzeiten") + (() => { const x = [...lzRows].reverse().find(y => y.verlust != null), q = x && zpStatus(x.verlust); return q ? z("Letzte gemessene Nacht", { ok: "war aus", err: "lief durch", warn: "unklar" }[q], `Nacht auf den ${wpDat(x.tag + "T12:00:00")}`, "tab:lang", "Ansehen") : ""; })()),
+      andere.length ? gr("Weitere Einstellungen", andere.map(x => hz(x, esc(x))).join("")) : "",
+    ].join("");
+    // Gerät & Service
+    const D = [["Gerät", typ], ["Leistung", kw], ["Innengerät", STAMM["Innengerät"]], ["In Betrieb seit", seit], ["Seriennummer", STAMM["Seriennummer"], "Seriennummer"], ["Bedienteil", STAMM["Bedienteil"], "Bedienteil"], ["WLAN-Modul", STAMM["WLAN-Kit"]], ["Heizungsart", STAMM["Heizungsart"]],
+      ["Software", G.fw ? G.fw + (G.upd ? " (Update verfügbar)" : "") : null], ["Störungen", wpD.codes ? (wpD.codes.length ? wpD.codes.join(", ") : "keine gemeldet") : null]];
+    $("wpGeraet").innerHTML = D.map(([n, v, e]) => `<div class="wp-r"><span class="opacity-75">${n}</span><span class="text-right"><b>${wpLeer(v) ? '<span class="font-normal opacity-60">fehlt noch</span>' : esc(v)}</b>${e ? `<br><button type="button" class="text-xs underline opacity-70" data-wpgo="sd:${e}">${wpLeer(v) ? "Eintragen" : "Ändern"}</button>` : ""}</span></div>`).join("");
+    wpD.text = "Wärmepumpe – Daten für den Kundendienst\n" + D.map(([n, v]) => `${n}: ${wpLeer(v) ? "unbekannt" : v}`).join("\n") + `\nWarmwasser: ${S.temp != null ? fmt(S.temp) : "?"} °C, Ziel ${S.ziel ?? "?"} °C, Modus ${S.dhwMode ?? "?"}` + (fs("2021") != null ? `\nHeizkurve: ${fs("2021")} °C bei ${fs("2011")} °C außen, ${fs("2022")} °C bei ${fs("2012")} °C außen` : "");
+  }
+  // Knöpfe im Reiter: tab:<Reiter>, wp:<Bereich>, hand:<Einstellung>, sd:<Stammdatum>, fehler:<Code>, token
+  document.querySelector('[data-panel="plant"]').addEventListener("click", (e) => {
+    const go = e.target.closest("[data-wpgo]")?.dataset.wpgo; if (!go) return;
+    const i = go.indexOf(":"), art = i < 0 ? go : go.slice(0, i), x = go.slice(i + 1);
+    if (art === "tab") showTab(x);
+    else if (art === "wp") { wpTab(x); $("wpTabs").scrollIntoView({ block: "center" }); }
+    else if (art === "hand") { wpTab("aend"); hwOeffnen(x); $("hwForm").scrollIntoView({ block: "center" }); }
+    else if (art === "sd") sdOeffnen(x);
+    else if (art === "fehler") { $("faultBadge").dataset.code = x; $("faultBadge").click(); }
+    else if (art === "token") $("autoBadge").click();
+  });
+  $("wpKopie").addEventListener("click", async () => { try { await navigator.clipboard.writeText(wpD.text || ""); $("wpKopie").textContent = "✓ kopiert"; setTimeout(() => { $("wpKopie").textContent = "Alles kopieren"; }, 2000); } catch (e) { alert(wpD.text || ""); } });
+  // Stammdatum ändern (Tabelle hp_stammdaten, Schreibrecht aus 44_stammdaten.sql)
+  let sdKey = null;
+  function sdOeffnen(k) {
+    const raum = k === "Raumtemperatur gemessen", wunsch = k === "Raum-Wunschtemperatur", w = $("sdWert"); sdKey = k;
+    $("sdTitel").textContent = raum ? "Raumtemperatur neu messen" : k;
+    $("sdHilfe").textContent = raum ? "Thermometer im Wohnraum etwa eine Stunde liegen lassen, nicht in der Sonne. Das heutige Datum wird mitgespeichert." : wunsch ? "So warm soll es im Wohnraum sein." : k === "Seriennummer" ? "Steht auf dem Typenschild am Gerät." : k === "Bedienteil" ? "Modellbezeichnung des Bedienteils, oft auf der Rückseite oder in der Anleitung." : "";
+    w.type = raum || wunsch ? "number" : "text"; if (raum || wunsch) { w.step = "0.1"; w.min = "5"; w.max = "35"; } else ["step", "min", "max"].forEach(a => w.removeAttribute(a));
+    w.placeholder = raum || wunsch ? "z. B. 21,5" : ""; w.value = raum ? "" : wunsch ? numIn(STAMM[k]) ?? "" : wpLeer(STAMM[k]) ? "" : STAMM[k];
+    $("sdMsg").textContent = ""; $("sdDlg").showModal(); w.focus();
+  }
+  $("sdAbbr").addEventListener("click", () => $("sdDlg").close());
+  $("sdForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); const k = sdKey, raw = $("sdWert").value.trim(), msg = $("sdMsg"); if (!k || !raw) return;
+    const num = $("sdWert").type === "number", wert = num ? `${fmt(+raw, 1).replace(",0", "")} °C${k === "Raumtemperatur gemessen" ? ` (${new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })})` : ""}` : raw;
+    msg.className = "text-sm"; msg.textContent = "Speichere …";
+    try {
+      const u = await restWrite("PATCH", `hp_stammdaten?key=eq.${encodeURIComponent(k)}`, { value: wert }, "return=representation");
+      if (!Array.isArray(u) || !u.length) { if (k in STAMM) throw new Error("42501"); await restWrite("POST", "hp_stammdaten", { key: k, value: wert, sort: 900 }, "return=minimal"); }
+      $("sdDlg").close(); await loadAnlage();
+    } catch (x) { msg.className = "text-sm err"; msg.textContent = /42501|401|403|row-level/.test(x.message) ? "✗ Noch kein Schreibrecht – bitte 44_stammdaten.sql ausführen." : "✗ " + x.message; }
+  });
+
   // ---------- Anlage: von Hand gepflegte Einstellungen (Tabelle hp_handwerte, 43_handwerte.sql) ----------
   // Jede Änderung ist eine eigene Zeile; gültig ist die mit dem spätesten „gilt ab“. Erscheint auch im Änderungsprotokoll und als Markierung in „Langzeit“.
   const HW_FEST = [["Legionellenschutz an/aus", "FSV 3041", "an"], ["Legionellenschutz Wochentag", "FSV 3042", "Freitag"], ["Legionellenschutz Startzeit", "FSV 3043", "12:00"], ["Legionellenschutz Temperatur", "FSV 3044", "60 °C"],
     ["Legionellenschutz Haltezeit", "FSV 3045", "10 Min."], ["Zirkulationspumpe Laufzeiten", "App der Zeitschaltuhr", "6:30–9:15, 18:00–20:30"]];
-  let hwRows = [], hwOffen = null;
+  let hwRows = [], hwOffen = null, hwDa = false;
   const hwVon = (k) => hwRows.filter(x => x.einstellung === k);   // älteste zuerst
   function hwLog() {
     const alt = {}, out = [];
@@ -2996,7 +3184,7 @@
     $("hwListe").querySelectorAll("[data-hw-neu]").forEach(b => b.onclick = () => hwOeffnen(keys[+b.dataset.hwNeu] ?? ""));
     $("hwListe").querySelectorAll("[data-hw-weg]").forEach(b => b.onclick = () => hwLoeschen(+b.dataset.hwWeg));
     klappSum("hand", `${n} eingetragen`);
-    slogZeig(); drawLang();
+    hwDa = true; slogZeig(); drawLang(); drawWp();
   }
   function hwOeffnen(k) {
     const H = hwVon(k), d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
@@ -3144,6 +3332,7 @@
       ...dhwRuns(rows).filter(x => (x.peak ?? 0) >= 58).map(x => ({ start: x.start, end: x.end, startTemp: x.startTemp, peak: x.peak, nurHS: false, kwh: x.wh / 1000 }))]
       .filter(x => x.peak >= 58).sort((a, b) => a.start - b.start);
     const pill = $("lgPill"), last = L[L.length - 1], spanT = (now - seit) / 864e5;
+    wpD.legio = { t: last?.start ?? null, peak: last?.peak ?? null, faellig: last ? (now - last.start) / 864e5 > 8 : spanT >= 8 }; drawWp();
     const vor = (t) => { const h = (now - t) / 36e5; return h < 24 ? `vor ${fmt(h, 0)} Std.` : `vor ${fmt(h / 24, 0)} ${h < 48 ? "Tag" : "Tagen"}`; };
     if (!last) {
       const rot = spanT >= 8;
@@ -4310,6 +4499,7 @@
         <span class="opacity-50 ml-1">${(empfMap[k] || []).length ? "" : "alle mit „Technik“"}</span></div>`;
     const eco = alRules["Warmwasser-Modus"];
     const fe = (flags || []).find(f => f.key === "fehler"), codes = fe?.state?.codes || [];
+    wpD.codes = codes; drawWp();
     $("faultBadge").classList.toggle("hidden", !codes.length);
     if (codes.length) { $("faultBadge").textContent = `🚨 ${codes.join(", ")}`; $("faultBadge").dataset.code = codes[0];
       const info = FAULTS.find(x => x.c === codes[0]); $("faultBadge").title = info ? `${info.c}: ${info.m} – ${info.a}` : "Fehlercode der Anlage"; }
@@ -5033,17 +5223,30 @@
     diagnose: [["tkBody", "Taktet die Wärmepumpe?"], ["lgBody", "Legionellenschutz"], ["diag", "Diagnose – letzte 7 Tage"], ["cCurve", "Heizkurven-Check"], ["copRows", "Effizienz je Tag"], ["mcDays", "Warmwasser: ECO gegen STD"], ["fcSearch", "Fehlercode nachschlagen"]],
     config: [["goals", "Was muss ich wo einstellen?"], ["curveText", "Heizkurve – einfach erklärt"]],
     haus: [["hsSum", "Wohin geht der Hausstrom?"]],
-    plant: [["stamm", "Stammdaten"], ["ist", "IST-Einstellungen"], ["hwListe", "Von Hand gepflegt"], ["slog", "Änderungsprotokoll"], ["fsvTable", "Alle Einstellwerte (FSV)"], ["erDays", "Fehlerprotokoll"], ["alTest", "Alarme"], ["eaNeu", "Eigene Alarme"]],
+    plant: [["stamm", "Stammdaten"], ["ist", "IST-Einstellungen"], ["hwListe", "Von Hand gepflegt"], ["slog", "Änderungen"], ["fsvTable", "Alle Einstellwerte (FSV)"], ["erDays", "Fehlerprotokoll"], ["alTest", "Alarme"], ["eaNeu", "Eigene Alarme"]],
   };
   const AN_SKIP = { haus: ["loadHaus"], lang: ["loadLang"], solar: ["loadSolar", "loadAkku", "loadModule"], klima: ["loadKlima"], opt: ["loadOpt"] };
   let anOff = new Set(), anLoaded = false, anOpen = new Set(), anDb = true;
   try { anOff = new Set(JSON.parse(localStorage.getItem("wagael_anzeige") || "[]")); } catch (e) {}
-  const anTabName = (t) => document.querySelector(`#tabs .tab[data-tab="${t}"]`)?.textContent.trim() || t;
+  const anTabName = (t) => document.querySelector(`#navS .tab[data-tab="${t}"]`)?.textContent.trim() || t;
+  // Topleiste: 6 Gruppen, darunter die Unterpunkte der gewählten Gruppe
+  const NAV = [["start", "Übersicht", ["overview"]], ["wp", "Wärmepumpe", ["plant"]], ["verlauf", "Verlauf", ["day", "history", "lang"]], ["pruefen", "Prüfen & Sparen", ["diagnose", "opt", "config"]], ["solar", "Solar", ["solar"]], ["haus", "Haus", ["haus", "klima"]]];
+  const navSicht = (t) => !anOff.has(t) || AN_FIX.includes(t), navLetzt = {};
+  $("navG").innerHTML = NAV.map(([k, n]) => `<button type="button" class="tab whitespace-nowrap" data-grp="${k}">${n.replace("&", "&amp;")}${k === "wp" ? '<span id="fwBadge" class="badge badge-warning badge-sm ml-1 hidden" title="Software-Update für die Wärmepumpe verfügbar">Update</span>' : ""}</button>`).join("");
+  function navDraw() {
+    const cur = document.querySelector("#navS .tab-active")?.dataset.tab, g = NAV.find(x => x[2].includes(cur)); if (g) navLetzt[g[0]] = cur;
+    NAV.forEach(([k, , T]) => { const b = document.querySelector(`#navG [data-grp="${k}"]`), an = g?.[0] === k; b.classList.toggle("tab-active", an); b.classList.toggle("cfg-off", !T.some(navSicht)); if (an) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    document.querySelectorAll("#navS .tab").forEach(t => { t.classList.toggle("weg", !g?.[2].includes(t.dataset.tab)); if (t.dataset.tab === cur) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
+    $("navS").classList.toggle("leer", !g || g[2].filter(navSicht).length < 2);
+  }
+  $("navG").addEventListener("click", (e) => { const g = NAV.find(x => x[0] === e.target.closest("[data-grp]")?.dataset.grp); if (!g) return;
+    const T = g[2].filter(navSicht); showTab(T.includes(navLetzt[g[0]]) ? navLetzt[g[0]] : T[0]); });
+  $("navS").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.target.closest(".tab")?.click(); } });
   function anApply() {
-    document.querySelectorAll("#tabs .tab").forEach(t => t.classList.toggle("cfg-off", anOff.has(t.dataset.tab) && !AN_FIX.includes(t.dataset.tab)));
+    document.querySelectorAll("#navS .tab").forEach(t => t.classList.toggle("cfg-off", anOff.has(t.dataset.tab) && !AN_FIX.includes(t.dataset.tab)));
     Object.entries(AN_CARDS).forEach(([tab, list]) => list.forEach(([id]) => { const c = $(id)?.closest(".card"); if (c) c.classList.toggle("cfg-off", anOff.has(`${tab}|${id}`)); }));
-    const cur = document.querySelector("#tabs .tab-active")?.dataset.tab;
-    if (cur && anOff.has(cur) && !AN_FIX.includes(cur)) showTab("overview");
+    const cur = document.querySelector("#navS .tab-active")?.dataset.tab;
+    if (cur && anOff.has(cur) && !AN_FIX.includes(cur)) showTab("overview"); else navDraw();
   }
   async function loadAnzeige() {
     if (anLoaded) return;
@@ -5061,7 +5264,7 @@
     catch (e) { anDb = !/404|42P01|PGRST205/.test(e.message); $("anMsg").textContent = anDb ? "Speichern fehlgeschlagen: " + e.message : "Nur auf diesem Gerät gespeichert – für alle Geräte 17_anzeige.sql ausführen."; if (anDb) logError("Anzeige speichern: " + e.message, "seite"); }
   }
   function anDraw() {
-    const tabs = [...document.querySelectorAll("#tabs .tab")].map(t => t.dataset.tab);
+    const tabs = [...document.querySelectorAll("#navS .tab")].map(t => t.dataset.tab);
     $("anList").innerHTML = tabs.map(tab => {
       const on = !anOff.has(tab) || AN_FIX.includes(tab), cards = AN_CARDS[tab] || [], open = anOpen.has(tab) && on;
       const nOn = cards.filter(([id]) => !anOff.has(`${tab}|${id}`)).length;
@@ -5086,14 +5289,14 @@
 
   // ---------- Reiter ----------
   function showTab(name) {
-    document.querySelectorAll("#tabs .tab").forEach(t => t.classList.toggle("tab-active", t.dataset.tab === name));
+    document.querySelectorAll("#navS .tab").forEach(t => t.classList.toggle("tab-active", t.dataset.tab === name)); navDraw();
     document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== name));
     try { localStorage.setItem("wagael_tab", name); } catch (e) {}
     try { if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name); } catch (e) {}   // in einer Vorschau ohne eigene Adresse verboten
     requestAnimationFrame(() => { Object.values(charts).forEach(c => c.resize()); if (name === "day") drawDay(); });
     window.scrollTo({ top: 0 });
   }
-  document.querySelectorAll("#tabs .tab").forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab)));
+  document.querySelectorAll("#navS .tab").forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab)));
   let startTab = location.hash.slice(1);
   try { startTab = startTab || localStorage.getItem("wagael_tab"); } catch (e) {}
   showTab(["overview", "history", "lang", "day", "solar", "klima", "opt", "diagnose", "config", "haus", "plant"].includes(startTab) && !anOff.has(startTab) ? startTab : "overview");
