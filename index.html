@@ -183,6 +183,7 @@
         <a role="button" tabindex="0" class="tab nv-s" data-tab="opt">Optimierung</a>
         <a role="button" tabindex="0" class="tab nv-s" data-tab="config">Einstellhilfe</a>
         <a role="button" tabindex="0" class="tab nv-s" data-tab="solar">Solar</a>
+        <a role="button" tabindex="0" class="tab nv-s" data-tab="raeume">Räume</a>
         <a role="button" tabindex="0" class="tab nv-s" data-tab="haus">Hausstrom</a>
         <a role="button" tabindex="0" class="tab nv-s" data-tab="klima">Klima Halle</a>
       </nav>
@@ -588,6 +589,15 @@
   </div>
 </section>
 
+<!-- ===================== RÄUME ===================== -->
+<section data-panel="raeume" class="space-y-4 hidden">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div><h1 class="text-xl font-bold">🌡️ Räume</h1><div class="text-sm opacity-70">Temperatur und Luftfeuchte deiner Sensoren</div></div>
+    <div class="flex gap-2" id="seRanges"><button data-r="1" class="btn btn-sm on">24 Stunden</button><button data-r="7" class="btn btn-sm">7 Tage</button><button data-r="30" class="btn btn-sm">30 Tage</button></div>
+  </div>
+  <div id="seBox" class="space-y-4"><div class="empty">Lade …</div></div>
+</section>
+
 <!-- ===================== KLIMA / HALLE ===================== -->
 <section data-panel="klima" class="space-y-4 lg:space-y-6 hidden">
   <div class="flex flex-wrap items-center gap-2" id="kRanges">
@@ -946,7 +956,7 @@
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-12-17e";
+  const APP_VERSION = "2026-12-17f";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -1040,12 +1050,12 @@
       t.push(tile("Klima Zähler", ac.energy_wh != null ? `${fmt(ac.energy_wh / 1000, 1)} kWh` : "–", ac.power_kw != null ? `Leistung ${fmt(ac.power_kw, 2)} kW` : ""));
     }
     // Temperatur-/Feuchtesensoren: jeweils neueste Zeile pro Gerät
-    const seRows = await rest("snapshots?select=device_id,device_label,captured_at,error,raw&device_type=eq.TempHumiditySensor&order=captured_at.desc&limit=20"), seDa = new Set();
+    const seRows = await rest(SE_URL), seDa = new Set(), seZu = seRows.length ? await seLaden().catch(() => null) : null;
     for (const x of seRows) {
       if (seDa.has(x.device_id)) continue; seDa.add(x.device_id);
       const m = x.raw?.components?.main || {}, te = m.temperatureMeasurement?.temperature?.value, fe = m.relativeHumidityMeasurement?.humidity?.value, ba = m.battery?.battery?.value;
       const alt = (Date.now() - new Date(x.captured_at)) / 36e5 > 2 ? `Stand ${new Date(x.captured_at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}` : "";
-      t.push(tile(`🌡️ ${hsEsc(x.device_label ?? "Sensor")}`, te != null ? `${fmt(te)} °C` : "–", x.error ? "nicht erreichbar" : [fe != null ? `Luftfeuchte ${fmt(fe, 0)} %` : "", ba != null ? (ba <= 15 ? `<span class="warn">Batterie ${ba} %, bald wechseln</span>` : `Batterie ${ba} %`) : "", alt].filter(Boolean).join(" · ")));
+      t.push(tile(`🌡️ ${hsEsc(seZu?.liste.find(y => y.id === x.device_id)?.raumName ?? x.device_label ?? "Sensor")}`, te != null ? `${fmt(te)} °C` : "–", x.error ? "nicht erreichbar" : [fe != null ? `Luftfeuchte ${fmt(fe, 0)} %` : "", ba != null ? (ba <= 15 ? `<span class="warn">Batterie ${ba} %, bald wechseln</span>` : `Batterie ${ba} %`) : "", alt].filter(Boolean).join(" · ")));
     }
     // Fernseher: jeweils neueste Zeile pro Gerät
     const tvRows = await rest("snapshots?select=device_id,device_label,switch_state,captured_at,error,raw&device_type=eq.Television&order=captured_at.desc&limit=20");
@@ -1973,7 +1983,7 @@
       dhwTemp: m.temperatureMeasurement?.temperature?.value,
       booster: m["samsungce.ehsBoosterHeater"]?.status?.value,
       boosterTs: m["samsungce.ehsBoosterHeater"]?.status?.timestamp,
-      roomMeasured: numIn(STAMM["Raumtemperatur gemessen"]),
+      roomMeasured: wpRaum().v,
       roomTarget: numIn(STAMM["Raum-Wunschtemperatur"]),
     };
 
@@ -3071,6 +3081,95 @@
   $("lzTiles").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { lzMet = b.dataset.m; drawLang(); $("lzTiles").querySelector(`[data-m="${lzMet}"]`)?.focus({ preventScroll: true }); } });
   $("lzRanges").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { lzRange = +b.dataset.r; drawLang(); } });
 
+  // ---------- Haus → Räume: Temperatur-/Feuchtesensoren mit Verlauf und Raumzuordnung (45_sensoren.sql) ----------
+  const SE_URL = "snapshots?select=device_id,device_label,captured_at,error,raw&device_type=eq.TempHumiditySensor&order=captured_at.desc&limit=20";
+  let seD = { liste: [], raeume: [], da: true }, seTage = 1, seWp = null, seReq = 0;
+  // keine Wohnräume: kein Wohlfühlbereich, nicht als Raumtemperatur für die Heizung geeignet
+  const seWohn = (n) => !/garage|garten|halle|sauna|heizung|technik|keller|dach|carport|terrasse|balkon/i.test(n || "");
+  // neuester Stand je Sensor + Zuordnung
+  async function seLaden() {
+    const [rows, raeume, zu] = await Promise.all([rest(SE_URL), rest("haus_raeume?select=*&order=sort.asc,id.asc").catch(() => []),
+      rest("wagael_sensor_raum?select=device_id,raum_id,fuer_wp").catch(e => { if (/404|42P01|PGRST205/.test(e.message)) return null; throw e; })]);
+    const L = new Map(), num = (v) => typeof v === "number" ? v : null;
+    rows.forEach(x => { if (L.has(x.device_id)) return; const m = x.raw?.components?.main || {}, z = zu?.find(y => y.device_id === x.device_id), raum = z && raeume.find(y => y.id === z.raum_id);
+      L.set(x.device_id, { id: x.device_id, label: x.device_label ?? "Sensor", raum, raumName: raum ? hsRaumName(raum) : null, wp: !!(z?.fuer_wp && raum && seWohn(raum.name)), t: new Date(x.captured_at).getTime(), fehler: x.error,
+        temp: num(m.temperatureMeasurement?.temperature?.value), hum: num(m.relativeHumidityMeasurement?.humidity?.value), bat: num(m.battery?.battery?.value) }); });
+    seD = { liste: [...L.values()], raeume, da: zu !== null };
+    return seD;
+  }
+  async function seVerlauf(id, von) {
+    const R = await restAll(`snapshots?select=captured_at,temp:raw->components->main->temperatureMeasurement->temperature->value,hum:raw->components->main->relativeHumidityMeasurement->humidity->value&device_id=eq.${encodeURIComponent(id)}&error=is.null&captured_at=gte.${von.toISOString()}&order=captured_at.asc`);
+    const n = (v) => v == null || v === "" || !isFinite(v) ? null : Number(v);
+    return R.map(x => ({ t: new Date(x.captured_at).getTime(), temp: n(x.temp), hum: n(x.hum) }));
+  }
+  // Raumtemperatur für die Wärmepumpe: Mittel der letzten 24 Std. der dafür angehakten Sensoren
+  async function loadSensoren() {
+    const L = (await seLaden()).liste.filter(x => x.wp), von = new Date(Math.floor(Date.now() / 6e5) * 6e5 - 864e5);
+    const V = await Promise.all(L.map(async x => ({ x, w: (await seVerlauf(x.id, von)).map(y => y.temp).filter(v => v != null) })));
+    const gut = V.filter(v => v.w.length >= 4), alt = seWp?.v;
+    seWp = gut.length ? { v: Math.round(gut.reduce((a, v) => a + v.w.reduce((p, q) => p + q, 0) / v.w.length, 0) / gut.length * 10) / 10, t: Math.max(...gut.map(v => v.x.t)), name: gut.map(v => v.x.raumName).join(", ") } : null;
+    if (LIVE) { LIVE.roomMeasured = wpRaum().v; if (seWp?.v !== alt && ["room", "eco"].includes(goal)) renderCfg(true); }
+    drawWp(); if (haus.raeume.length && !hausForm && !hausNeuRaum && !hausRaumEdit) hausZeichnen();
+  }
+  function seHumTxt(v) { return v == null ? ["", ""] : v < 30 ? ["warn", "sehr trocken"] : v < 40 ? ["", "etwas trocken"] : v <= 60 ? ["ok", "angenehm (40 bis 60 %)"] : v <= 70 ? ["warn", "etwas feucht, lüften"] : ["err", "zu feucht, Schimmelgefahr"]; }
+  async function loadRaeume() {
+    const req = ++seReq, { liste, raeume, da } = await seLaden();
+    const von = new Date(Math.floor(Date.now() / 6e5) * 6e5 - seTage * 864e5), V = await Promise.all(liste.map(x => seVerlauf(x.id, von)));
+    if (req !== seReq || seTippt()) return;
+    const box = $("seBox");
+    liste.forEach((x, i) => ["T", "H"].forEach(k => { const id = `cSe${k}${i}`; if (charts[id]) { charts[id].destroy(); delete charts[id]; } }));
+    if (!liste.length) { box.innerHTML = `<div class="empty">Noch kein Temperatursensor gefunden. Neue SmartThings-Sensoren erscheinen hier von selbst.</div>`; return; }
+    const st = await rest("hp_stammdaten?select=key,value").catch(() => []), wunsch = numIn(st.find(y => y.key === "Raum-Wunschtemperatur")?.value);
+    const bereichTxt = (a, u, d) => a.length ? `Durchschnitt ${fmt(a.reduce((p, q) => p + q, 0) / a.length, d)} ${u} · ${fmt(Math.min(...a), d)} bis ${fmt(Math.max(...a), d)} ${u}` : "noch keine Werte";
+    box.innerHTML = (da ? "" : `<div class="alert alert-warning py-2">Zum Zuordnen bitte einmal 45_sensoren.sql ausführen.</div>`) + liste.map((x, i) => {
+      const wohn = x.raum && seWohn(x.raum.name), [hT, hTxt] = x.raum && !wohn ? ["", ""] : seHumTxt(x.hum), alt = (Date.now() - x.t) / 36e5 > 2, d = wunsch != null && x.temp != null ? x.temp - wunsch : null;
+      return `<div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-4">
+        <div class="flex flex-wrap items-center gap-x-10 gap-y-4">
+          <label class="text-sm flex-1 min-w-[14rem]"><span class="opacity-70 block">Wo steht der Sensor?</span>
+            <select class="select select-bordered w-full max-w-xs mt-1 text-base font-semibold" data-se-raum="${hsEsc(x.id)}"${da ? "" : " disabled"}><option value="">Noch kein Raum</option>${raeume.filter(r => !/^nicht zugeordnet$/i.test(hsRaumName(r))).map(r => `<option value="${r.id}"${r.id === x.raum?.id ? " selected" : ""}>${hsEsc(hsIcon(r) + " " + hsRaumName(r))}</option>`).join("")}</select>
+            <span class="block text-xs opacity-70 mt-1">Gerät: ${hsEsc(x.label)}${x.bat != null ? ` · ${x.bat <= 15 ? `<span class="warn">Batterie ${x.bat} %, bald wechseln</span>` : `Batterie ${x.bat} %`}` : ""}</span></label>
+          <div><div class="text-sm font-semibold" style="color:${C.hk}">Temperatur</div><div class="text-3xl font-bold tabular-nums">${x.temp == null ? "–" : fmt(x.temp, 1) + " °C"}</div><div class="text-sm opacity-70">${x.wp && d != null ? `Wunsch ${fmt(wunsch, 1).replace(",0", "")} °C${Math.abs(d) < 0.5 ? ", passt" : d < 0 ? ", etwas darunter" : ", etwas darüber"}` : "zuletzt gemessen"}</div></div>
+          <div><div class="text-sm font-semibold" style="color:${C.ww}">Luftfeuchte</div><div class="text-3xl font-bold tabular-nums">${x.hum == null ? "–" : fmt(x.hum, 0) + " %"}</div><div class="text-sm ${hT || "opacity-70"}">${hTxt || "&nbsp;"}</div></div>
+          <div class="text-xs ${alt ? "warn" : "opacity-70"}">${x.fehler ? "nicht erreichbar<br>" : ""}zuletzt ${new Date(x.t).toLocaleString("de-DE", alt ? { dateStyle: "short", timeStyle: "short" } : { hour: "2-digit", minute: "2-digit" })} Uhr</div>
+        </div>
+        ${wohn ? `<label class="flex gap-3 items-start rounded-box p-3 cursor-pointer" style="background:color-mix(in oklab,#1D9E75 12%,var(--color-base-200))"><input type="checkbox" class="checkbox checkbox-success mt-0.5" data-se-wp="${hsEsc(x.id)}"${x.wp ? " checked" : ""}><span><b>Als Raumtemperatur für die Wärmepumpe verwenden</b><br><span class="text-sm opacity-80">Ersetzt den von Hand gemessenen Wert. WAGAEL nimmt den Durchschnitt der letzten 24 Stunden.</span></span></label>` : ""}
+        <div class="grid gap-5 lg:grid-cols-2">
+          ${[["T", "Temperatur", bereichTxt(V[i].map(y => y.temp).filter(v => v != null), "°C", 1)], ["H", "Luftfeuchte", bereichTxt(V[i].map(y => y.hum).filter(v => v != null), "%", 0)]].map(([k, n, t]) => `<div class="min-w-0"><div class="flex flex-wrap justify-between gap-x-4"><span class="font-semibold">${n}</span><span class="text-sm opacity-70">${t}</span></div><div class="chart"><canvas id="cSe${k}${i}"></canvas></div></div>`).join("")}
+        </div></div></div>`; }).join("");
+    liste.forEach((x, i) => { const wohn = !x.raum || seWohn(x.raum.name);
+      seChart(`cSeT${i}`, V[i], "temp", "Temperatur", "°C", C.hk, wohn ? [20, 22] : null, 1, von); seChart(`cSeH${i}`, V[i], "hum", "Luftfeuchte", "%", C.ww, wohn ? [40, 60] : null, 5, von); });
+  }
+  const seTippt = () => document.activeElement?.matches?.("#seBox select");
+  function seChart(id, R, feld, name, u, col, band, rand, von) {
+    // Lücken über 90 Min. bleiben sichtbar
+    const P = []; R.filter(x => x[feld] != null).forEach((x, i, a) => { if (i && x.t - a[i - 1].t > 54e5) P.push({ x: a[i - 1].t + 1, y: null }); P.push({ x: x.t, y: x[feld] }); });
+    const W = P.map(p => p.y).filter(v => v != null), o = baseOptions(u);
+    o.plugins.legend.display = false; o.interaction = { mode: "nearest", axis: "x", intersect: false };
+    o.plugins.tooltip.callbacks = { title: (it) => it[0] ? new Date(it[0].parsed.x).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "", label: (c) => c.raw.y == null ? null : `${name}: ${fmt(c.raw.y, feld === "temp" ? 1 : 0)} ${u}` };
+    // Zeitachse: erst ab dem ersten Messwert, damit am Anfang nicht alles leer ist
+    const t0 = Math.max(von.getTime(), W.length ? Math.min(P[0].x, Date.now() - 36e5) : von.getTime()), span = Date.now() - t0;
+    o.scales.x = { type: "linear", min: t0, max: Date.now(), grid: { display: false }, ticks: { color: C.tick, maxRotation: 0, autoSkip: true, maxTicksLimit: 7, callback: (v) => span <= 2 * 864e5 ? hhmm(v) : new Date(v).toLocaleDateString("de-DE", span <= 8 * 864e5 ? { weekday: "short", day: "numeric" } : { day: "numeric", month: "short" }) },
+      afterBuildTicks: (ax) => { const st = span <= 4 * 36e5 ? 36e5 / 2 : span <= 2 * 864e5 ? 4 * 36e5 : span <= 8 * 864e5 ? 864e5 : 5 * 864e5, d = new Date(t0); d.setHours(0, 0, 0, 0); ax.ticks = []; for (let v = d.getTime(); v <= ax.max; v += st) if (v >= ax.min) ax.ticks.push({ value: v }); } };
+    if (W.length) { o.scales.y.suggestedMin = Math.min(Math.floor(Math.min(...W) - rand), band ? band[0] - rand : Infinity); o.scales.y.suggestedMax = Math.max(Math.ceil(Math.max(...W) + rand), band ? band[1] + rand : -Infinity); }
+    o.scales.y.ticks.callback = (v) => Number.isInteger(v) ? `${v} ${u}` : "";
+    const gruen = { id: "seBand", beforeDatasetsDraw(ch) { if (!band) return; const { ctx, chartArea: a, scales: { y } } = ch; const o1 = Math.max(a.top, y.getPixelForValue(band[1])), o2 = Math.min(a.bottom, y.getPixelForValue(band[0])); if (o2 - o1 < 2) return;
+      ctx.save(); ctx.fillStyle = "rgba(29,158,117,.14)"; ctx.fillRect(a.left, o1, a.right - a.left, o2 - o1); if (o2 - o1 > 16) { ctx.fillStyle = "#1D9E75"; ctx.font = "11px sans-serif"; ctx.textBaseline = "top"; ctx.fillText(feld === "temp" ? "üblicher Wohnbereich" : "angenehm", a.left + 6, o1 + 4); } ctx.restore(); } };
+    drawChart(id, { type: "line", data: { datasets: [{ label: name, data: P, borderColor: col, backgroundColor: col, borderWidth: 2.5, pointRadius: W.length < 3 ? 4 : 0, pointHoverRadius: 5, tension: 0.25, spanGaps: false }] }, options: o, plugins: [gruen] });
+  }
+  async function seSpeichern(id, neu) {
+    const alt = seD.liste.find(x => x.id === id);
+    try {
+      await restWrite("POST", "wagael_sensor_raum?on_conflict=device_id", { device_id: id, raum_id: alt?.raum?.id ?? null, fuer_wp: !!alt?.wp, ...neu, updated_at: new Date().toISOString() }, "resolution=merge-duplicates,return=minimal");
+      document.activeElement?.blur(); await Promise.all([loadRaeume(), loadSensoren()]);
+    } catch (e) { logError("Sensor: " + e.message); alert(/404|PGRST205|42P01/.test(e.message) ? "Bitte einmal 45_sensoren.sql im SQL Editor ausführen." : "Nicht gespeichert: " + e.message); document.activeElement?.blur(); loadRaeume().catch(() => {}); }
+  }
+  $("seBox").addEventListener("change", (e) => {
+    const a = e.target.dataset.seRaum, b = e.target.dataset.seWp;
+    if (a) { const r = seD.raeume.find(x => x.id === +e.target.value); seSpeichern(a, { raum_id: r?.id ?? null, ...(r && seWohn(r.name) ? {} : { fuer_wp: false }) }); }
+    else if (b) seSpeichern(b, { fuer_wp: e.target.checked });
+  });
+  $("seRanges").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (!b) return; seTage = +b.dataset.r; document.querySelectorAll("#seRanges button").forEach(x => x.classList.toggle("on", x === b)); lade(["loadRaeume"], 0); });
+
   // ---------- Reiter „Wärmepumpe“: Überblick, Einstellungen in Alltagssprache, Gerät & Service ----------
   // Sammelt, was loadState, loadAlarms, loadLegio, loadAnlage und loadHand ohnehin laden; jede davon ruft am Ende drawWp() auf.
   const wpD = {};
@@ -3086,6 +3185,7 @@
   wpTab("start");
   // Datum des letzten Messwerts aus „22 °C (15.11.2026)“
   function wpRaum() {
+    if (seWp) return { v: seWp.v, t: seWp.t, sensor: seWp.name };
     const v = STAMM["Raumtemperatur gemessen"], d = /(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(v || "");
     return { v: wpLeer(v) ? null : numIn(v), t: d ? new Date(+d[3], d[2] - 1, +d[1]).getTime() : null };
   }
@@ -3153,7 +3253,7 @@
     const andere = [...new Set(hwRows.map(x => x.einstellung))].filter(x => !HW_FEST.some(y => y[0] === x));
     $("wpEinst").innerHTML = [
       gr("Heizung", z("Heizung", S.hk1On ? "An" : "Aus", letzt("Heizkreis 1")) + (fs("2021") != null ? z("Heizwasser bei Kälte", `${fs("2021")} °C`, join(`wenn es draußen ${fs("2011")} °C hat`, letzt("FSV 2021"))) + z("Heizwasser bei mildem Wetter", `${fs("2022")} °C`, join(`wenn es draußen ${fs("2012")} °C hat`, letzt("FSV 2022"))) : "")
-        + z("Wunschtemperatur im Raum", esc(STAMM["Raum-Wunschtemperatur"] ?? "–"), "", "sd:Raum-Wunschtemperatur") + z("Im Raum gemessen", R.v != null ? `${fmt(R.v, 1).replace(",0", "")} °C` : "–", R.t ? `am ${wpDat(R.t)}` : "", "sd:Raumtemperatur gemessen", "Neu messen") + (S.away ? z("Abwesenheit", "Aktiv", "Anlage im Sparbetrieb") : "")),
+        + z("Wunschtemperatur im Raum", esc(STAMM["Raum-Wunschtemperatur"] ?? "–"), "", "sd:Raum-Wunschtemperatur") + z("Im Raum gemessen", R.v != null ? `${fmt(R.v, 1).replace(",0", "")} °C` : "–", R.sensor ? `Sensor ${esc(R.sensor)}, Durchschnitt 24 Std.` : R.t ? `am ${wpDat(R.t)}` : "", R.sensor ? "tab:raeume" : "sd:Raumtemperatur gemessen", R.sensor ? "Verlauf ansehen" : "Neu messen") + (S.away ? z("Abwesenheit", "Aktiv", "Anlage im Sparbetrieb") : "")),
       gr("Legionellenschutz", HW_FEST.filter(x => x[0].startsWith("Legio")).map(x => hz(x[0], x[0].replace("Legionellenschutz ", "").replace("an/aus", "An oder aus"))).join("")),
       gr("Warmwasser", z("Zieltemperatur", S.ziel != null ? `${S.ziel} °C` : "–", letzt("Warmwasser-Soll")) + z("Betriebsart", esc(DHW_MODE[S.dhwMode]?.[0] ?? S.dhwMode ?? "–"), join(esc(DHW_MODE[S.dhwMode]?.[1] ?? ""), letzt("Warmwasser-Modus")))),
       gr("Zirkulationspumpe", hz("Zirkulationspumpe Laufzeiten", "Laufzeiten") + (() => { const x = [...lzRows].reverse().find(y => y.verlust != null), q = x && zpStatus(x.verlust); return q ? z("Letzte gemessene Nacht", { ok: "war aus", err: "lief durch", warn: "unklar" }[q], `Nacht auf den ${wpDat(x.tag + "T12:00:00")}`, "tab:lang", "Ansehen") : ""; })()),
@@ -3579,7 +3679,7 @@
     const kachel = (r) => { const n = haus.geraete.filter(g => g.raum_id === r.id).length, k = sumR(r), alle = n && haus.geraete.filter(g => g.raum_id === r.id).every(g => g.art === "mess");
       return `<button type="button" class="hs-k bg-base-200${hausOffen === r.id ? " on" : ""}" data-hs-open="${r.id}" aria-expanded="${hausOffen === r.id}">
         <span style="font-size:1.4rem;line-height:1">${hsIcon(r)}</span><span class="font-semibold text-sm">${hsEsc(hsRaumName(r))}</span>
-        <span class="text-xs opacity-70">${n} Gerät${n === 1 ? "" : "e"}${n && alle ? " · gemessen" : ""}</span>
+        <span class="text-xs opacity-70">${n} Gerät${n === 1 ? "" : "e"}${n && alle ? " · gemessen" : ""}</span>${seD.liste.filter(x => x.raum?.id === r.id && x.temp != null).map(x => `<span class="text-xs">🌡️ ${fmt(x.temp, 1)} °C${x.hum != null ? ` · ${fmt(x.hum, 0)} %` : ""}</span>`).join("")}
         <span class="text-lg font-semibold tabular-nums">${fmt(k, 2)} <span class="text-xs font-normal opacity-70">kWh/Tag</span></span>
         <span class="bar"><i style="width:${Math.min(100, k / R * 100)}%"></i></span></button>`; };
     const neu = hausNeuRaum
@@ -5147,13 +5247,13 @@
   });
 
   // Geladen wird nur der offene Reiter (plus Kopfzeile); die anderen beim Öffnen. Werte bleiben 5 Minuten gültig.
-  const LADER = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme, loadLang, loadHand, loadPreise };
+  const LADER = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme, loadLang, loadHand, loadPreise, loadSensoren, loadRaeume };
   const TAB_LADER = {
     overview: ["loadState", "loadLive", "loadTiles", "loadMiele", "loadMonth", "loadBench"],
-    plant: ["loadState", "loadAlarms", "loadAnlage", "loadLegio", "loadHand", "loadEigeneAlarme", "loadLang", "loadCurve", "loadErrors"],
+    plant: ["loadState", "loadAlarms", "loadAnlage", "loadLegio", "loadHand", "loadEigeneAlarme", "loadLang", "loadCurve", "loadErrors", "loadSensoren"],
     history: ["loadHistory", "loadEnergy"], day: ["loadDay"], lang: ["loadLang", "loadHand"],
-    diagnose: ["loadLegio", "loadTakt", "loadDiagnose", "loadCop", "loadModeCmp", "loadVergleich"], opt: ["loadOpt"], config: ["loadAnlage", "loadCurve", "loadBench"],
-    solar: ["loadSolar", "loadAkku", "loadAkkuTechnik", "loadModule"], haus: ["loadHaus", "loadHausLive"], klima: ["loadKlima"],
+    diagnose: ["loadLegio", "loadTakt", "loadDiagnose", "loadCop", "loadModeCmp", "loadVergleich"], opt: ["loadOpt"], config: ["loadAnlage", "loadCurve", "loadBench", "loadSensoren"], raeume: ["loadRaeume"],
+    solar: ["loadSolar", "loadAkku", "loadAkkuTechnik", "loadModule"], haus: ["loadHaus", "loadHausLive", "loadSensoren"], klima: ["loadKlima"],
   };
   const KOPF_LADER = ["loadAuto", "loadPreise"], SPAETER = ["loadAlarms", "loadAnlage"];   // SPAETER: nur für Störungs- und Update-Hinweis oben, hat Zeit
   const LADE_GUT = 5 * 60000 - 5000, ladeZeit = {}, ladeLauf = {}, ladeDauer = {};
@@ -5296,6 +5396,7 @@
     lang: [["cLang", "Trendkurve"], ["zpBody", "Zirkulationspumpe nachts"], ["lzMon", "Strom pro Monat"]],
     day: [["tLegend", "Zeitleiste"], ["pvSum", "Strom im Haus – woher, wohin"], ["hSum", "Wohin ging der Strom – und wann?"], ["tEvents", "Ereignisse"], ["zSum", "Speicher-Zyklen"]],
     solar: [["soYearLine", "⚡ Jahr & Monate"], ["soBlkSum", "⚡ Wann wurde Strom gekauft?"], ["soMonthTitle", "⚡ Tage im Monat"], ["akInfo", "🔋 Akku: Zustand"], ["agBody", "🔋 Was hat der Akku gebracht?"], ["simN", "🔋 Lohnt sich ein größerer Akku?"], ["dmSvg", "☀️ Dach: volle Sonne?"], ["skSvg", "🔍 Schattenkarte"], ["rmRows", "🔍 Pro Monat"]],
+    raeume: [["seBox", "Sensoren"]],
     klima: [["cHalleT", "Temperatur Halle"], ["cHalleH", "Luftfeuchte Halle"]],
     diagnose: [["tkBody", "Taktet die Wärmepumpe?"], ["lgBody", "Legionellenschutz"], ["diag", "Diagnose – letzte 7 Tage"], ["cCurve", "Heizkurven-Check"], ["copRows", "Effizienz je Tag"], ["mcDays", "Warmwasser: ECO gegen STD"], ["fcSearch", "Fehlercode nachschlagen"]],
     config: [["goals", "Was muss ich wo einstellen?"], ["curveText", "Heizkurve – einfach erklärt"]],
@@ -5307,7 +5408,7 @@
   try { anOff = new Set(JSON.parse(localStorage.getItem("wagael_anzeige") || "[]")); } catch (e) {}
   const anTabName = (t) => document.querySelector(`#navS .tab[data-tab="${t}"]`)?.textContent.trim() || t;
   // Topleiste: 6 Gruppen, darunter die Unterpunkte der gewählten Gruppe
-  const NAV = [["start", "Übersicht", ["overview"]], ["wp", "Wärmepumpe", ["plant"]], ["verlauf", "Verlauf", ["day", "history", "lang"]], ["pruefen", "Prüfen & Sparen", ["diagnose", "opt", "config"]], ["solar", "Solar", ["solar"]], ["haus", "Haus", ["haus", "klima"]]];
+  const NAV = [["start", "Übersicht", ["overview"]], ["wp", "Wärmepumpe", ["plant"]], ["verlauf", "Verlauf", ["day", "history", "lang"]], ["pruefen", "Prüfen & Sparen", ["diagnose", "opt", "config"]], ["solar", "Solar", ["solar"]], ["haus", "Haus", ["raeume", "haus", "klima"]]];
   const navSicht = (t) => !anOff.has(t) || AN_FIX.includes(t), navLetzt = {};
   $("navG").innerHTML = NAV.map(([k, n]) => `<button type="button" class="tab whitespace-nowrap" data-grp="${k}">${n.replace("&", "&amp;")}${k === "wp" ? '<span id="fwBadge" class="badge badge-warning badge-sm ml-1 hidden" title="Software-Update für die Wärmepumpe verfügbar">Update</span>' : ""}</button>`).join("");
   function navDraw() {
@@ -5376,7 +5477,7 @@
   document.querySelectorAll("#navS .tab").forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab)));
   let startTab = location.hash.slice(1);
   try { startTab = startTab || localStorage.getItem("wagael_tab"); } catch (e) {}
-  showTab(["overview", "history", "lang", "day", "solar", "klima", "opt", "diagnose", "config", "haus", "plant"].includes(startTab) && !anOff.has(startTab) ? startTab : "overview");
+  showTab(["overview", "history", "lang", "day", "solar", "klima", "opt", "diagnose", "config", "raeume", "haus", "plant"].includes(startTab) && !anOff.has(startTab) ? startTab : "overview");
   anApply();
 
   // ---------- Design (daisyUI-Themes) ----------
