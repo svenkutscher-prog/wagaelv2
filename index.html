@@ -23,6 +23,10 @@
   .nv-s:hover { opacity: 1; } .nv-s.tab-active { opacity: 1; font-weight: 600; background: color-mix(in oklab, var(--color-primary) 14%, transparent); border-color: color-mix(in oklab, var(--color-primary) 45%, transparent); }
   .nv-s.weg { display: none; }
   /* Reiter Wärmepumpe */
+  [data-panel="overview"] .grid > * { min-width: 0; }
+  .sf { display: flex; position: relative; height: 380px; font-variant-numeric: tabular-nums; } .sf-l, .sf-r { position: relative; flex: none; } .sf-l { width: 27%; max-width: 170px; } .sf-r { width: 17%; min-width: 130px; } .sf-m { position: relative; flex: 1; min-width: 0; }
+  .sf-m svg { position: absolute; inset: 0; width: 100%; height: 100%; } .sf-n { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1.3; } .sf-r .sf-n { padding-left: 19px; } .sf-n b { font-size: 1.65rem; line-height: 1.15; white-space: nowrap; } .sf-n b.k { font-size: 1.25rem; } .sf-n .t { font-size: .95rem; font-weight: 600; } .sf-n .u { font-size: .8rem; opacity: .75; } .sf-n.aus { opacity: .62; } .sf-n.aus b { font-size: 1.05rem; }
+  .sf-b { position: absolute; left: -1px; width: 8px; border-radius: 0 4px 4px 0; } @keyframes sffl { to { stroke-dashoffset: -44; } } .sf-fl { animation: sffl 1.8s linear infinite; } @media (prefers-reduced-motion: reduce) { .sf-fl { animation: none; } }
   .wp-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; padding: 1.25rem 1.5rem; border-radius: 1.1rem; background: color-mix(in oklab, #1D9E75 11%, var(--color-base-200)); }
   .wp-hero svg { width: 120px; height: auto; flex: none; } .wp-fan { transform-box: fill-box; transform-origin: center; }
   @media (prefers-reduced-motion: no-preference) { .wp-fan.an { animation: wpdreh 3s linear infinite; } } @keyframes wpdreh { to { transform: rotate(360deg); } }
@@ -255,9 +259,13 @@
         <input id="lvSlider" type="range" min="0" max="0" value="0" class="range range-xs range-primary flex-1" aria-label="Uhrzeit im Tagesverlauf">
         <span id="lvTime" class="text-sm tabular-nums whitespace-nowrap w-28 text-right"></span>
       </div>
-      <svg id="lvSvg" class="w-full block max-w-4xl mx-auto" viewBox="0 0 680 440" role="img" aria-label="Anlagenschema mit aktuellen Werten"></svg>
-      <div id="lvToday" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
-      <div class="text-xs opacity-70">Bewegte Linie = Wasser bzw. Strom fließt · Werte aus der letzten Abfrage (alle 5 Min.) · Puffer-Ist und Vorlauf hinter dem Mischer liefert die Anlage nicht · Heizstab-Leistung geschätzt · Solar, Akku, Netz und Haus aus FoxESS (alle 5 Min.) · Schieberegler oder „Tag abspielen“ = Zustand zu jeder Uhrzeit von heute</div>
+      <div id="lvFluss" class="px-1 sm:px-3 pt-2"><div class="empty">Lade …</div></div>
+      <div class="flex flex-wrap items-center gap-x-8 gap-y-1 border-t border-base-300 mt-2 pt-3 px-1 sm:px-3"><span id="lvFakt" class="flex flex-wrap gap-x-8 gap-y-1"></span><button id="lvMehr" type="button" class="link link-primary font-semibold ml-auto min-h-11" aria-expanded="false" aria-controls="lvTechnik">Technik anzeigen</button></div>
+      <div id="lvTechnik" class="hidden space-y-3 pt-2">
+        <svg id="lvSvg" class="w-full block max-w-4xl mx-auto" viewBox="0 0 680 440" role="img" aria-label="Anlagenschema mit aktuellen Werten"></svg>
+        <div id="lvToday" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        <div class="text-xs opacity-70">Bewegte Linie = Wasser bzw. Strom fließt · Werte aus der letzten Abfrage (alle 5 Min.) · Puffer-Ist und Vorlauf hinter dem Mischer liefert die Anlage nicht · Heizstab-Leistung geschätzt · Solar, Akku, Netz und Haus aus FoxESS (alle 5 Min.) · Schieberegler oder „Tag abspielen“ = Zustand zu jeder Uhrzeit von heute</div>
+      </div>
     </div>
   </div>
   <div class="card bg-base-200">
@@ -956,7 +964,7 @@
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-12-18a";
+  const APP_VERSION = "2026-12-18b";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -4916,7 +4924,7 @@
       rest("snapshots?select=raw&hp_valve=not.is.null&order=captured_at.desc&limit=1").catch(() => []),
       rest("hp_stammdaten?select=key,value").catch(() => []), pvRows(from.toISOString(), to.toISOString())]);
     const rows = rowsRaw.map(r => ({ ...r, t: new Date(r.captured_at).getTime() }));
-    if (!rows.length) { $("lvSvg").innerHTML = `<text x="340" y="220" text-anchor="middle" font-size="14" fill="${C.tick}">Heute noch keine Daten</text>`; return; }
+    if (!rows.length) { $("lvSvg").innerHTML = `<text x="340" y="220" text-anchor="middle" font-size="14" fill="${C.tick}">Heute noch keine Daten</text>`; $("lvFluss").innerHTML = `<div class="empty">Heute noch keine Daten</div>`; return; }
     const st = settingsFromRaw(base?.raw), wasLive = !lv || lvIdx < 0 || lvIdx >= lv.rows.length - 1;
     lv = { rows, cyc, reps, pv, ac: acRows.map(r => ({ ...r, t: new Date(r.captured_at).getTime() })), curve: curveSet(st), wwSoll: numS(st["Warmwasser-Soll"]),
       hsKW: numIn(stamm.find(x => x.key === "Heizstab-Leistung")?.value) ?? 3 };
@@ -4978,7 +4986,7 @@
         lab(532, "🏠 HAUS", pw(p.load_kw), s.kw != null ? `davon Wärmepumpe ${pw(s.kw)}` : "");
       if (pm && (s.kw ?? 0) > 0.05) {
         const sunP = pm.sun + pm.bat;
-        g += T(172, 79, "♨️ Wärmepumpe läuft gerade mit", { a: "start", fs: 11, c: ink }) +
+        g += T(172, 79, "♨️ Wärmepumpe läuft mit", { a: "start", fs: 11, c: ink }) +
           `<rect x="345" y="69" width="220" height="12" rx="6" fill="${mut}" opacity=".35"/><rect x="345" y="69" width="${(220 * sunP).toFixed(1)}" height="12" rx="6" fill="${PWR}"/>` +
           T(573, 79, `${f1(sunP * 100, 0)} % Sonne`, { a: "start", fs: 11, c: ink, b: true });
       } else g += T(172, 79, "♨️ Wärmepumpe braucht gerade kaum Strom", { a: "start", fs: 11 });
@@ -5006,9 +5014,49 @@
       `<rect x="402" y="374" width="70" height="18" rx="9" fill="${s.hs ? RED : card}" stroke="${s.hs ? RED : edge}"/>` + T(437, 387, `Heizstab ${s.hs ? "an" : "aus"}`, { c: s.hs ? "#fff" : mut }));
     g += `<circle cx="440" cy="130" r="12" fill="${card}" stroke="${edge}" stroke-width="1.5"/><path d="M432 124 L448 136 L448 124 L432 136 Z" fill="${mut}"/>` + T(440, 110, "Mischer") + pump(480, 200, true);
     g += `<rect x="20" y="402" width="${name.length * 7 + 120}" height="26" rx="13" fill="${card}" stroke="${edge}"/>` + T(34, 419, `${icon} ${name} · ${hhmm(s.t)}${s.age > 10 ? "" : " (aktuell)"}`, { a: "start", c: ink, fs: 12 });
-    $("lvSvg").innerHTML = g;
+    $("lvSvg").innerHTML = g; drawFluss(s, i === lv.rows.length - 1);
     $("lvTime").textContent = `${hhmm(s.t)} Uhr${i === lv.rows.length - 1 ? " · live" : ""}`;
   }
+  // Stromfluss: links woher, rechts wohin. Breite der Bänder = Leistung.
+  function drawFluss(s, live) {
+    const p = s.pv, m = pvMix(p), pw = (k) => k == null || !isFinite(k) ? "–" : k < 0.0995 ? `${Math.round(k * 1000)} W` : `${fmt(k, 1)} kW`, jetzt = live ? " gerade" : "";
+    $("lvFakt").innerHTML = [["Warmwasser", s.ww == null ? "–" : `${fmt(s.ww, 0)} °C`], ["Draußen", s.out == null ? "–" : `${fmt(s.out, 0)} °C`]].map(([a, b]) => `<span><span class="opacity-70">${a}</span> <b>${b}</b></span>`).join("") + (s.hs ? `<span class="err font-semibold">Heizstab läuft, etwa ${fmt(lv.hsKW, 1).replace(",0", "")} kW</span>` : "");
+    const wpTxt = s.ab ? "taut ab" : !s.run ? "macht Pause" : s.valve === "tank" ? "für Warmwasser" : "heizt";
+    if (!p || !m) { $("lvFluss").innerHTML = `<h3 class="text-2xl sm:text-3xl font-bold">Keine Stromdaten für diesen Moment</h3><div class="opacity-80 mt-1">Von FoxESS fehlt hier der Wert. Wärmepumpe: ${pw(s.kw)}, ${wpTxt}.</div>`; return; }
+    const pos = (v) => Math.max(0, v ?? 0), KL = 0.05, q = [pos(p.pv_kw), pos(p.bat_discharge_kw), pos(p.grid_kw)], last = pos(p.load_kw), laden = pos(p.bat_charge_kw), ein = pos(p.feedin_kw);
+    // Wärmepumpe (SmartThings, 5-Min.-Mittel) und Haus (FoxESS, Momentwert) passen nicht immer auf die Sekunde zusammen
+    const eng = s.kw != null && s.kw > last, ohneWp = s.kw == null, wp = ohneWp ? 0 : Math.min(pos(s.kw), last), z = [wp, last - wp, laden, ein], soc = p.soc == null ? "" : `${fmt(p.soc, 0)} % voll`;
+    const vonSonne = (v, frei) => { const a = Math.min(v, frei); return [a, 0, 0, v - a]; }, f2 = vonSonne(laden, q[0]), f3 = vonSonne(ein, Math.max(0, q[0] - f2[0]));
+    const fluss = [[wp * m.sun, wp * m.bat, wp * m.grid], [z[1] * m.sun, z[1] * m.bat, z[1] * m.grid], [f2[0], 0, f2[3]], [f3[0], f3[3], 0]];   // Akku laden: Rest aus dem Netz · Einspeisen: Rest aus dem Akku
+    const ziele = [0, 1, 2, 3].filter(j => j === 0 ? !ohneWp : j === 1 || z[j] >= KL), fl = ziele.map(j => fluss[j]), qs = [0, 1, 2].map(i => fl.reduce((a, f) => a + f[i], 0));
+    // Der eine Satz
+    const pz = (v) => `${fmt(v * 100, 0)} %`, A = [m.sun, m.bat, m.grid], top = A.indexOf(Math.max(...A)), neben = [0, 1, 2].filter(i => i !== top && A[i] >= 0.05), ueber = laden >= 0.1 || ein >= 0.1;
+    const aus = ["von der Sonne", "aus dem Akku", "aus dem Netz"], wpAn = wp >= 0.15;
+    const titel = last < 0.02 && !ueber ? "Es fließt kaum Strom" : top === 0 && !neben.length ? (ein >= 0.1 ? "Mehr Sonne, als ihr braucht" : `Die Sonne versorgt${jetzt} alles`) : !neben.length ? `Der Strom kommt${jetzt} ${aus[top]}` : A[top] >= 0.6 ? `Der Strom kommt meist ${aus[top]}` : `Der Strom kommt${jetzt} gemischt`;
+    const unter = neben.length ? (A[top] >= 0.6 ? `Dazu ${neben.map(i => `${pz(A[i])} ${aus[i]}`).join(" und ")}.` : [0, 1, 2].filter(i => A[i] >= 0.05).map(i => `${pz(A[i])} ${aus[i]}`).join(", ") + ".")
+      : top === 0 ? (ein >= 0.1 ? (laden >= 0.1 ? "Der Rest lädt den Akku und geht ins Netz." : "Der Rest geht ins Netz.") : wpAn ? "Auch die Wärmepumpe läuft komplett mit Sonnenstrom." : laden >= 0.1 ? "Der Rest lädt den Akku." : "")
+      : top === 1 ? (soc ? `Der Akku ist noch ${soc}.` : "") : `${q[0] < KL ? "Keine Sonne" : "Kaum Sonne"}${p.soc == null ? "" : p.soc <= 12 ? ", und der Akku ist fast leer" : `, der Akku steht bei ${fmt(p.soc, 0)} %`}.`;
+    const alt = live && s.age > 30 ? `<div class="warn text-sm mt-1">Seit ${s.age >= 120 ? `${Math.floor(s.age / 60)} Stunden` : `${s.age} Minuten`} keine neuen Werte.</div>` : "";
+    // Zeichnung
+    const COL = C.dark ? ["#e5a92c", "#3a9a73", "#7d8296"] : ["#f2b632", "#3fa57c", "#8b8fa3"], H = 380, MIN = 62, GAP = 14, px = 205 / Math.max(z.reduce((a, b) => a + b, 0), q.reduce((a, b) => a + b, 0), 2.4), n1 = (v) => v.toFixed(1);
+    const lege = (hs) => { let y = (H - hs.reduce((a, b) => a + b, 0) - GAP * (hs.length - 1)) / 2; return hs.map(h => { const o = y; y += h + GAP; return o; }); };
+    const hl = qs.map(v => Math.max(MIN, v * px)), yl = lege(hl), hr = ziele.map(j => Math.max(MIN, z[j] * px)), yr = lege(hr), ol = qs.map((v, i) => yl[i] + (hl[i] - v * px) / 2), or = ziele.map((j, k) => yr[k] + (hr[k] - z[j] * px) / 2);
+    let g = "", bars = "";
+    fl.forEach((f, k) => f.forEach((v, i) => { const h = v * px, a = ol[i], b = or[k]; ol[i] += h; or[k] += h; if (v < 0.01) return;
+      const K = (y, t) => `C450 ${n1(y)} 550 ${n1(t)} 1000 ${n1(t)}`, d = Math.max(0, 1.5 - h) / 2;
+      g += `<path d="M0 ${n1(a - d)}${K(a - d, b - d)}L1000 ${n1(b + h + d)}C550 ${n1(b + h + d)} 450 ${n1(a + h + d)} 0 ${n1(a + h + d)}Z" fill="${COL[i]}"/>` + (h >= 5 ? `<path class="sf-fl" d="M0 ${n1(a + h / 2)}${K(a + h / 2, b + h / 2)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-dasharray="10 34" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : "");
+      bars += `<span class="sf-b" style="top:${n1(b - d)}px;height:${n1(h + 2 * d)}px;background:${COL[i]}"></span>`; }));
+    const feld = (y, h, t, w, u, aus, gross) => `<div class="sf-n${aus ? " aus" : ""}" style="top:${n1(y)}px;height:${n1(h)}px"><span class="t">${t}</span><b${gross ? "" : ` class="k"`}>${w}</b>${u ? `<span class="u">${u}</span>` : ""}</div>`;
+    const NR = ["Wärmepumpe", "Haus", "Akku lädt", "Ins Netz"], SR = [wpTxt, ohneWp ? "mit Wärmepumpe" : s.hs ? "mit Heizstab" : "alles andere", soc, "wird eingespeist"];
+    const links = ["Sonne", "Akku", "Netz"].map((t, i) => { const weg = q[i] < KL; return feld(yl[i], hl[i], t, i === 1 && weg && laden >= KL ? "lädt" : pw(q[i]), i === 1 ? soc : "", weg, q[i] >= 1); }).join("");
+    const rechts = ziele.map((j, k) => feld(yr[k], hr[k], NR[j], j === 1 && eng ? "–" : pw(z[j]), j === 1 && eng ? "gerade nicht ablesbar" : SR[j], false, z[j] >= 1)).join("");
+    $("lvFluss").innerHTML = `<h3 class="text-2xl sm:text-3xl font-bold leading-tight" style="text-wrap:balance">${titel}</h3><div class="opacity-80 mt-1 min-h-6">${unter}</div>${alt}
+      <div class="flex text-sm opacity-70 mt-4"><span class="flex-1">Strom kommt von</span><span style="width:17%;min-width:130px;padding-left:19px">Strom geht an</span></div>
+      <div class="sf"><div class="sf-l">${links}</div><div class="sf-m"><svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" role="img" aria-label="Stromfluss: Sonne ${pw(q[0])}, Akku ${pw(q[1])}, Netz ${pw(q[2])}. Verbraucher: ${ziele.map(j => `${NR[j]} ${pw(z[j])}`).join(", ")}">${g}</svg></div><div class="sf-r">${bars}${rechts}</div></div>`;
+  }
+  function lvTechnik(an) { $("lvTechnik").classList.toggle("hidden", !an); $("lvMehr").textContent = an ? "Technik ausblenden" : "Technik anzeigen"; $("lvMehr").setAttribute("aria-expanded", an); }
+  $("lvMehr").addEventListener("click", () => { const an = $("lvTechnik").classList.contains("hidden"); lvTechnik(an); try { localStorage.setItem("wagael_technik", an ? "1" : "0"); } catch (e) {} });
+  try { lvTechnik(localStorage.getItem("wagael_technik") === "1"); } catch (e) {}
   function lvStop() { clearInterval(lvTimer); lvTimer = null; $("lvPlay").textContent = "▶︎ Tag abspielen"; }
   $("lvSlider").addEventListener("input", (e) => { lvStop(); lvIdx = +e.target.value; drawLive(lvIdx); });
   $("lvLive").addEventListener("click", () => { lvStop(); if (!lv) return; lvIdx = lv.rows.length - 1; $("lvSlider").value = lvIdx; drawLive(lvIdx); });
