@@ -956,7 +956,7 @@
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-12-17f";
+  const APP_VERSION = "2026-12-18a";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -3134,7 +3134,7 @@
         </div>
         ${wohn ? `<label class="flex gap-3 items-start rounded-box p-3 cursor-pointer" style="background:color-mix(in oklab,#1D9E75 12%,var(--color-base-200))"><input type="checkbox" class="checkbox checkbox-success mt-0.5" data-se-wp="${hsEsc(x.id)}"${x.wp ? " checked" : ""}><span><b>Als Raumtemperatur für die Wärmepumpe verwenden</b><br><span class="text-sm opacity-80">Ersetzt den von Hand gemessenen Wert. WAGAEL nimmt den Durchschnitt der letzten 24 Stunden.</span></span></label>` : ""}
         <div class="grid gap-5 lg:grid-cols-2">
-          ${[["T", "Temperatur", bereichTxt(V[i].map(y => y.temp).filter(v => v != null), "°C", 1)], ["H", "Luftfeuchte", bereichTxt(V[i].map(y => y.hum).filter(v => v != null), "%", 0)]].map(([k, n, t]) => `<div class="min-w-0"><div class="flex flex-wrap justify-between gap-x-4"><span class="font-semibold">${n}</span><span class="text-sm opacity-70">${t}</span></div><div class="chart"><canvas id="cSe${k}${i}"></canvas></div></div>`).join("")}
+          ${[["T", "Temperatur", bereichTxt(V[i].map(y => y.temp).filter(v => v != null), "°C", 1)], ["H", "Luftfeuchte", bereichTxt(V[i].map(y => y.hum).filter(v => v != null), "%", 0)]].map(([k, n, t]) => `<div class="min-w-0"><div class="flex flex-wrap justify-between gap-x-4"><span class="font-semibold">${n}</span><span class="text-sm opacity-70">${t}</span></div><div class="chart" style="height:350px"><canvas id="cSe${k}${i}"></canvas></div></div>`).join("")}
         </div></div></div>`; }).join("");
     liste.forEach((x, i) => { const wohn = !x.raum || seWohn(x.raum.name);
       seChart(`cSeT${i}`, V[i], "temp", "Temperatur", "°C", C.hk, wohn ? [20, 22] : null, 1, von); seChart(`cSeH${i}`, V[i], "hum", "Luftfeuchte", "%", C.ww, wohn ? [40, 60] : null, 5, von); });
@@ -3149,12 +3149,33 @@
     // Zeitachse: erst ab dem ersten Messwert, damit am Anfang nicht alles leer ist
     const t0 = Math.max(von.getTime(), W.length ? Math.min(P[0].x, Date.now() - 36e5) : von.getTime()), span = Date.now() - t0;
     o.scales.x = { type: "linear", min: t0, max: Date.now(), grid: { display: false }, ticks: { color: C.tick, maxRotation: 0, autoSkip: true, maxTicksLimit: 7, callback: (v) => span <= 2 * 864e5 ? hhmm(v) : new Date(v).toLocaleDateString("de-DE", span <= 8 * 864e5 ? { weekday: "short", day: "numeric" } : { day: "numeric", month: "short" }) },
-      afterBuildTicks: (ax) => { const st = span <= 4 * 36e5 ? 36e5 / 2 : span <= 2 * 864e5 ? 4 * 36e5 : span <= 8 * 864e5 ? 864e5 : 5 * 864e5, d = new Date(t0); d.setHours(0, 0, 0, 0); ax.ticks = []; for (let v = d.getTime(); v <= ax.max; v += st) if (v >= ax.min) ax.ticks.push({ value: v }); } };
-    if (W.length) { o.scales.y.suggestedMin = Math.min(Math.floor(Math.min(...W) - rand), band ? band[0] - rand : Infinity); o.scales.y.suggestedMax = Math.max(Math.ceil(Math.max(...W) + rand), band ? band[1] + rand : -Infinity); }
-    o.scales.y.ticks.callback = (v) => Number.isInteger(v) ? `${v} ${u}` : "";
-    const gruen = { id: "seBand", beforeDatasetsDraw(ch) { if (!band) return; const { ctx, chartArea: a, scales: { y } } = ch; const o1 = Math.max(a.top, y.getPixelForValue(band[1])), o2 = Math.min(a.bottom, y.getPixelForValue(band[0])); if (o2 - o1 < 2) return;
-      ctx.save(); ctx.fillStyle = "rgba(29,158,117,.14)"; ctx.fillRect(a.left, o1, a.right - a.left, o2 - o1); if (o2 - o1 > 16) { ctx.fillStyle = "#1D9E75"; ctx.font = "11px sans-serif"; ctx.textBaseline = "top"; ctx.fillText(feld === "temp" ? "üblicher Wohnbereich" : "angenehm", a.left + 6, o1 + 4); } ctx.restore(); } };
-    drawChart(id, { type: "line", data: { datasets: [{ label: name, data: P, borderColor: col, backgroundColor: col, borderWidth: 2.5, pointRadius: W.length < 3 ? 4 : 0, pointHoverRadius: 5, tension: 0.25, spanGaps: false }] }, options: o, plugins: [gruen] });
+      afterBuildTicks: (ax) => { const st = span <= 4 * 36e5 ? 36e5 / 2 : span <= 2 * 864e5 ? 4 * 36e5 : span <= 8 * 864e5 ? 864e5 : 5 * 864e5, d = new Date(t0); d.setHours(0, 0, 0, 0); ax.ticks = []; for (let v = d.getTime(); v <= ax.max; v += st) if (v >= ax.min) ax.ticks.push({ value: v }); while (ax.ticks.length > Math.max(2, (ax.chart.width - 150) / 56)) ax.ticks = ax.ticks.filter((_, k) => k % 2 === 0); } };
+    // Skala: Temperatur in 0,5er-, Luftfeuchte in 5er-Schritten; nur bei großen Spannen (z. B. Garage) gröber
+    const temp = feld === "temp", dunkel = C.ww === PAL.dark.ww, lo0 = W.length ? Math.min(...W) : band?.[0] ?? (temp ? 18 : 40), hi0 = W.length ? Math.max(...W) : band?.[1] ?? (temp ? 22 : 60);
+    let step, gross, lo, hi;
+    for ([step, gross] of temp ? [[0.5, 1], [1, 5], [2, 10], [5, 10]] : [[5, 10], [10, 20]]) {
+      lo = Math.min(Math.floor((lo0 - step * 0.2) / step) * step, band ? band[0] - step : Infinity); hi = Math.max(Math.ceil((hi0 + step * 0.2) / step) * step, band ? band[1] + step : -Infinity);
+      if (!temp) { lo = Math.max(0, lo); hi = Math.min(100, hi); }
+      if ((hi - lo) / step <= 14) break;
+    }
+    const voll = (v) => Math.abs(v / gross - Math.round(v / gross)) < 1e-6, ganz = (c) => c.tick != null && voll(c.tick.value);
+    o.layout = { padding: { top: 8, right: 76 } };
+    o.scales.y = { min: lo, max: hi, afterBuildTicks: (ax) => { ax.ticks = []; for (let k = 0; lo + k * step <= hi + 1e-6; k++) ax.ticks.push({ value: lo + k * step }); },
+      border: { display: false, dash: (c) => ganz(c) ? [] : [3, 4] },
+      grid: { drawTicks: false, color: (c) => ganz(c) ? (dunkel ? "rgba(255,255,255,.26)" : "rgba(0,0,0,.24)") : dunkel ? "rgba(255,255,255,.17)" : "rgba(0,0,0,.17)" },
+      ticks: { autoSkip: false, padding: 16, color: (c) => ganz(c) ? (dunkel ? "#f2f2f5" : "#1c1c22") : C.tick, font: (c) => ganz(c) ? { size: 14, weight: "bold" } : { size: 12 }, callback: (v) => voll(v) ? `${fmt(v, 0)} ${u}` : fmt(v, step < 1 ? 1 : 0) } };
+    const F = dunkel ? ["#f0a07c", "#5cc79c", "#86b6f0"] : ["#9a3412", "#1f6b4a", "#1f5fae"], wort = temp ? ["warm", "angenehm", "kühl"] : ["feucht", "angenehm", "trocken"], jetzt = W.at(-1), schrift = getComputedStyle(document.body).fontFamily;
+    const gruen = { id: "seBand",
+      beforeDatasetsDraw(ch) { if (!band) return; const { ctx, chartArea: a, scales: { y } } = ch, o1 = y.getPixelForValue(band[1]), o2 = y.getPixelForValue(band[0]);
+        ctx.save(); ctx.fillStyle = "rgba(29,158,117,.11)"; ctx.fillRect(a.left, o1, a.right - a.left, o2 - o1);
+        // Farbstreifen direkt an der Skala
+        [["#f2a27a", a.top, o1], ["#4fb286", o1, o2], ["#86b3e6", o2, a.bottom]].forEach(([f, p, q]) => { ctx.fillStyle = f; ctx.fillRect(a.left - 9, p, 8, q - p); }); ctx.restore(); },
+      afterDatasetsDraw(ch) { const { ctx, chartArea: a, scales: { y } } = ch, py = jetzt == null ? null : y.getPixelForValue(jetzt); ctx.save(); ctx.textBaseline = "middle"; ctx.textAlign = "left";
+        if (band) { ctx.font = `600 12px ${schrift}`; const o1 = y.getPixelForValue(band[1]), o2 = y.getPixelForValue(band[0]);
+          [[o1 - 13], [o1 + 13], [o2 + 13]].forEach(([q], k) => { if (py != null && Math.abs(py - q) < 19) return; ctx.fillStyle = F[k]; ctx.fillText(wort[k], a.right + 9, q); }); }
+        if (py != null) { const t = `${fmt(jetzt, temp ? 1 : 0)} ${u}`; ctx.font = `700 13px ${schrift}`; const b = ctx.measureText(t).width + 14; ctx.fillStyle = temp ? "#c2410c" : "#1f5fae"; ctx.beginPath(); ctx.roundRect(a.right + 5, py - 12, b, 24, 6); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillText(t, a.right + 12, py + 1); }
+        ctx.restore(); } };
+    drawChart(id, { type: "line", data: { datasets: [{ label: name, data: P, borderColor: col, backgroundColor: col, borderWidth: 2.5, pointRadius: W.length < 3 ? 4 : 0, pointHoverRadius: 5, tension: 0, spanGaps: false }] }, options: o, plugins: [gruen] });
   }
   async function seSpeichern(id, neu) {
     const alt = seD.liste.find(x => x.id === id);
