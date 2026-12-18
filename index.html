@@ -964,7 +964,7 @@
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-12-18b";
+  const APP_VERSION = "2026-12-18c";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -1063,7 +1063,7 @@
       if (seDa.has(x.device_id)) continue; seDa.add(x.device_id);
       const m = x.raw?.components?.main || {}, te = m.temperatureMeasurement?.temperature?.value, fe = m.relativeHumidityMeasurement?.humidity?.value, ba = m.battery?.battery?.value;
       const alt = (Date.now() - new Date(x.captured_at)) / 36e5 > 2 ? `Stand ${new Date(x.captured_at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}` : "";
-      t.push(tile(`🌡️ ${hsEsc(seZu?.liste.find(y => y.id === x.device_id)?.raumName ?? x.device_label ?? "Sensor")}`, te != null ? `${fmt(te)} °C` : "–", x.error ? "nicht erreichbar" : [fe != null ? `Luftfeuchte ${fmt(fe, 0)} %` : "", ba != null ? (ba <= 15 ? `<span class="warn">Batterie ${ba} %, bald wechseln</span>` : `Batterie ${ba} %`) : "", alt].filter(Boolean).join(" · ")));
+      t.push(tile(`🌡️ ${hsEsc(seZu?.liste.find(y => y.id === x.device_id)?.raumName ?? x.device_label ?? "Sensor")}`, te != null ? `${fmt(te)} °C` : "–", x.error ? "nicht erreichbar" : seZu?.liste.find(y => y.id === x.device_id)?.stumm ? `<span class="warn">sendet nicht seit ${seSeit(seZu.liste.find(y => y.id === x.device_id).g)}</span>` : [fe != null ? `Luftfeuchte ${fmt(fe, 0)} %` : "", ba != null ? (ba <= 15 ? `<span class="warn">Batterie ${ba} %, bald wechseln</span>` : `Batterie ${ba} %`) : "", alt].filter(Boolean).join(" · ")));
     }
     // Fernseher: jeweils neueste Zeile pro Gerät
     const tvRows = await rest("snapshots?select=device_id,device_label,switch_state,captured_at,error,raw&device_type=eq.Television&order=captured_at.desc&limit=20");
@@ -3095,27 +3095,35 @@
   // keine Wohnräume: kein Wohlfühlbereich, nicht als Raumtemperatur für die Heizung geeignet
   const seWohn = (n) => !/garage|garten|halle|sauna|heizung|technik|keller|dach|carport|terrasse|balkon/i.test(n || "");
   // neuester Stand je Sensor + Zuordnung
+  // SmartThings liefert auch bei einem stummen Sensor immer den letzten Wert. Entscheidend ist, wann der Sensor ihn gemeldet hat.
+  const SE_STUMM = 3 * 36e5, seZeit = (...a) => { const g = a.map(v => v ? Date.parse(v) : NaN).filter(isFinite); return g.length ? Math.max(...g) : null; };
+  const seSeit = (g) => new Date(g).toLocaleString("de-DE", new Date(g).toDateString() === new Date().toDateString() ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " Uhr";
   async function seLaden() {
     const [rows, raeume, zu] = await Promise.all([rest(SE_URL), rest("haus_raeume?select=*&order=sort.asc,id.asc").catch(() => []),
       rest("wagael_sensor_raum?select=device_id,raum_id,fuer_wp").catch(e => { if (/404|42P01|PGRST205/.test(e.message)) return null; throw e; })]);
     const L = new Map(), num = (v) => typeof v === "number" ? v : null;
     rows.forEach(x => { if (L.has(x.device_id)) return; const m = x.raw?.components?.main || {}, z = zu?.find(y => y.device_id === x.device_id), raum = z && raeume.find(y => y.id === z.raum_id);
-      L.set(x.device_id, { id: x.device_id, label: x.device_label ?? "Sensor", raum, raumName: raum ? hsRaumName(raum) : null, wp: !!(z?.fuer_wp && raum && seWohn(raum.name)), t: new Date(x.captured_at).getTime(), fehler: x.error,
+      const g = seZeit(m.temperatureMeasurement?.temperature?.timestamp, m.relativeHumidityMeasurement?.humidity?.timestamp, m.battery?.battery?.timestamp) ?? new Date(x.captured_at).getTime();
+      L.set(x.device_id, { g, stumm: Date.now() - g > SE_STUMM, id: x.device_id, label: x.device_label ?? "Sensor", raum, raumName: raum ? hsRaumName(raum) : null, wp: !!(z?.fuer_wp && raum && seWohn(raum.name)), t: new Date(x.captured_at).getTime(), fehler: x.error,
         temp: num(m.temperatureMeasurement?.temperature?.value), hum: num(m.relativeHumidityMeasurement?.humidity?.value), bat: num(m.battery?.battery?.value) }); });
     seD = { liste: [...L.values()], raeume, da: zu !== null };
     return seD;
   }
   async function seVerlauf(id, von) {
-    const R = await restAll(`snapshots?select=captured_at,temp:raw->components->main->temperatureMeasurement->temperature->value,hum:raw->components->main->relativeHumidityMeasurement->humidity->value&device_id=eq.${encodeURIComponent(id)}&error=is.null&captured_at=gte.${von.toISOString()}&order=captured_at.asc`);
+    const R = await restAll(`snapshots?select=captured_at,temp:raw->components->main->temperatureMeasurement->temperature->value,hum:raw->components->main->relativeHumidityMeasurement->humidity->value,tt:raw->components->main->temperatureMeasurement->temperature->timestamp,ht:raw->components->main->relativeHumidityMeasurement->humidity->timestamp&device_id=eq.${encodeURIComponent(id)}&error=is.null&captured_at=gte.${von.toISOString()}&order=captured_at.asc`);
     const n = (v) => v == null || v === "" || !isFinite(v) ? null : Number(v);
-    return R.map(x => ({ t: new Date(x.captured_at).getTime(), temp: n(x.temp), hum: n(x.hum) }));
+    const A = R.map(x => { const t = new Date(x.captured_at).getTime(); return { t, temp: n(x.temp), hum: n(x.hum), g: seZeit(x.tt, x.ht) ?? t }; });
+    // Gleiche Meldezeit länger als 3 Std. → ab der Meldung nur noch wiederholter alter Wert
+    const letzte = new Map(); A.forEach(x => letzte.set(x.g, x.t));
+    A.forEach(x => { x.alt = letzte.get(x.g) - x.g > SE_STUMM && x.t - x.g > 20 * 6e4; });
+    return A;
   }
   // Raumtemperatur für die Wärmepumpe: Mittel der letzten 24 Std. der dafür angehakten Sensoren
   async function loadSensoren() {
     const L = (await seLaden()).liste.filter(x => x.wp), von = new Date(Math.floor(Date.now() / 6e5) * 6e5 - 864e5);
-    const V = await Promise.all(L.map(async x => ({ x, w: (await seVerlauf(x.id, von)).map(y => y.temp).filter(v => v != null) })));
+    const V = await Promise.all(L.map(async x => ({ x, w: (await seVerlauf(x.id, von)).filter(y => !y.alt).map(y => y.temp).filter(v => v != null) })));
     const gut = V.filter(v => v.w.length >= 4), alt = seWp?.v;
-    seWp = gut.length ? { v: Math.round(gut.reduce((a, v) => a + v.w.reduce((p, q) => p + q, 0) / v.w.length, 0) / gut.length * 10) / 10, t: Math.max(...gut.map(v => v.x.t)), name: gut.map(v => v.x.raumName).join(", ") } : null;
+    seWp = gut.length ? { v: Math.round(gut.reduce((a, v) => a + v.w.reduce((p, q) => p + q, 0) / v.w.length, 0) / gut.length * 10) / 10, t: Math.max(...gut.map(v => v.x.g)), name: gut.map(v => v.x.raumName).join(", ") } : null;
     if (LIVE) { LIVE.roomMeasured = wpRaum().v; if (seWp?.v !== alt && ["room", "eco"].includes(goal)) renderCfg(true); }
     drawWp(); if (haus.raeume.length && !hausForm && !hausNeuRaum && !hausRaumEdit) hausZeichnen();
   }
@@ -3130,19 +3138,20 @@
     const st = await rest("hp_stammdaten?select=key,value").catch(() => []), wunsch = numIn(st.find(y => y.key === "Raum-Wunschtemperatur")?.value);
     const bereichTxt = (a, u, d) => a.length ? `Durchschnitt ${fmt(a.reduce((p, q) => p + q, 0) / a.length, d)} ${u} · ${fmt(Math.min(...a), d)} bis ${fmt(Math.max(...a), d)} ${u}` : "noch keine Werte";
     box.innerHTML = (da ? "" : `<div class="alert alert-warning py-2">Zum Zuordnen bitte einmal 45_sensoren.sql ausführen.</div>`) + liste.map((x, i) => {
-      const wohn = x.raum && seWohn(x.raum.name), [hT, hTxt] = x.raum && !wohn ? ["", ""] : seHumTxt(x.hum), alt = (Date.now() - x.t) / 36e5 > 2, d = wunsch != null && x.temp != null ? x.temp - wunsch : null;
+      const wohn = x.raum && seWohn(x.raum.name), [hT, hTxt] = x.stumm ? ["", "alter Wert"] : x.raum && !wohn ? ["", ""] : seHumTxt(x.hum), alt = x.stumm, d = wunsch != null && x.temp != null ? x.temp - wunsch : null;
       return `<div class="card bg-base-200"><div class="card-body p-4 sm:p-5 gap-4">
         <div class="flex flex-wrap items-center gap-x-10 gap-y-4">
           <label class="text-sm flex-1 min-w-[14rem]"><span class="opacity-70 block">Wo steht der Sensor?</span>
             <select class="select select-bordered w-full max-w-xs mt-1 text-base font-semibold" data-se-raum="${hsEsc(x.id)}"${da ? "" : " disabled"}><option value="">Noch kein Raum</option>${raeume.filter(r => !/^nicht zugeordnet$/i.test(hsRaumName(r))).map(r => `<option value="${r.id}"${r.id === x.raum?.id ? " selected" : ""}>${hsEsc(hsIcon(r) + " " + hsRaumName(r))}</option>`).join("")}</select>
             <span class="block text-xs opacity-70 mt-1">Gerät: ${hsEsc(x.label)}${x.bat != null ? ` · ${x.bat <= 15 ? `<span class="warn">Batterie ${x.bat} %, bald wechseln</span>` : `Batterie ${x.bat} %`}` : ""}</span></label>
-          <div><div class="text-sm font-semibold" style="color:${C.hk}">Temperatur</div><div class="text-3xl font-bold tabular-nums">${x.temp == null ? "–" : fmt(x.temp, 1) + " °C"}</div><div class="text-sm opacity-70">${x.wp && d != null ? `Wunsch ${fmt(wunsch, 1).replace(",0", "")} °C${Math.abs(d) < 0.5 ? ", passt" : d < 0 ? ", etwas darunter" : ", etwas darüber"}` : "zuletzt gemessen"}</div></div>
-          <div><div class="text-sm font-semibold" style="color:${C.ww}">Luftfeuchte</div><div class="text-3xl font-bold tabular-nums">${x.hum == null ? "–" : fmt(x.hum, 0) + " %"}</div><div class="text-sm ${hT || "opacity-70"}">${hTxt || "&nbsp;"}</div></div>
-          <div class="text-xs ${alt ? "warn" : "opacity-70"}">${x.fehler ? "nicht erreichbar<br>" : ""}zuletzt ${new Date(x.t).toLocaleString("de-DE", alt ? { dateStyle: "short", timeStyle: "short" } : { hour: "2-digit", minute: "2-digit" })} Uhr</div>
+          <div><div class="text-sm font-semibold" style="color:${C.hk}">Temperatur</div><div class="text-3xl font-bold tabular-nums${x.stumm ? " opacity-50" : ""}">${x.temp == null ? "–" : fmt(x.temp, 1) + " °C"}</div><div class="text-sm opacity-70">${x.stumm ? "alter Wert" : x.wp && d != null ? `Wunsch ${fmt(wunsch, 1).replace(",0", "")} °C${Math.abs(d) < 0.5 ? ", passt" : d < 0 ? ", etwas darunter" : ", etwas darüber"}` : "zuletzt gemessen"}</div></div>
+          <div><div class="text-sm font-semibold" style="color:${C.ww}">Luftfeuchte</div><div class="text-3xl font-bold tabular-nums${x.stumm ? " opacity-50" : ""}">${x.hum == null ? "–" : fmt(x.hum, 0) + " %"}</div><div class="text-sm ${hT || "opacity-70"}">${hTxt || "&nbsp;"}</div></div>
+          <div class="text-xs opacity-70">${x.fehler ? "nicht erreichbar<br>" : ""}letzte Meldung ${seSeit(x.g)}</div>
         </div>
+        ${alt ? `<div class="alert alert-warning items-start"><div><b>Der Sensor sendet nicht: seit ${seSeit(x.g)} kein neuer Wert.</b><br><span class="text-sm">SmartThings zeigt nur noch den letzten bekannten Stand. Meist ist der Weg zum Hub zu weit oder eine dicke Wand dazwischen. Stell den Sensor probeweise näher an den Hub.</span></div></div>` : ""}
         ${wohn ? `<label class="flex gap-3 items-start rounded-box p-3 cursor-pointer" style="background:color-mix(in oklab,#1D9E75 12%,var(--color-base-200))"><input type="checkbox" class="checkbox checkbox-success mt-0.5" data-se-wp="${hsEsc(x.id)}"${x.wp ? " checked" : ""}><span><b>Als Raumtemperatur für die Wärmepumpe verwenden</b><br><span class="text-sm opacity-80">Ersetzt den von Hand gemessenen Wert. WAGAEL nimmt den Durchschnitt der letzten 24 Stunden.</span></span></label>` : ""}
         <div class="grid gap-5 lg:grid-cols-2">
-          ${[["T", "Temperatur", bereichTxt(V[i].map(y => y.temp).filter(v => v != null), "°C", 1)], ["H", "Luftfeuchte", bereichTxt(V[i].map(y => y.hum).filter(v => v != null), "%", 0)]].map(([k, n, t]) => `<div class="min-w-0"><div class="flex flex-wrap justify-between gap-x-4"><span class="font-semibold">${n}</span><span class="text-sm opacity-70">${t}</span></div><div class="chart" style="height:350px"><canvas id="cSe${k}${i}"></canvas></div></div>`).join("")}
+          ${[["T", "Temperatur", bereichTxt(V[i].filter(y => !y.alt).map(y => y.temp).filter(v => v != null), "°C", 1)], ["H", "Luftfeuchte", bereichTxt(V[i].filter(y => !y.alt).map(y => y.hum).filter(v => v != null), "%", 0)]].map(([k, n, t]) => `<div class="min-w-0"><div class="flex flex-wrap justify-between gap-x-4"><span class="font-semibold">${n}</span><span class="text-sm opacity-70">${t}</span></div><div class="chart" style="height:350px"><canvas id="cSe${k}${i}"></canvas></div></div>`).join("")}
         </div></div></div>`; }).join("");
     liste.forEach((x, i) => { const wohn = !x.raum || seWohn(x.raum.name);
       seChart(`cSeT${i}`, V[i], "temp", "Temperatur", "°C", C.hk, wohn ? [20, 22] : null, 1, von); seChart(`cSeH${i}`, V[i], "hum", "Luftfeuchte", "%", C.ww, wohn ? [40, 60] : null, 5, von); });
@@ -3150,10 +3159,10 @@
   const seTippt = () => document.activeElement?.matches?.("#seBox select");
   function seChart(id, R, feld, name, u, col, band, rand, von) {
     // Lücken über 90 Min. bleiben sichtbar
-    const P = []; R.filter(x => x[feld] != null).forEach((x, i, a) => { if (i && x.t - a[i - 1].t > 54e5) P.push({ x: a[i - 1].t + 1, y: null }); P.push({ x: x.t, y: x[feld] }); });
+    const P = []; R.filter(x => x[feld] != null).forEach((x, i, a) => { if (i && x.t - a[i - 1].t > 54e5) P.push({ x: a[i - 1].t + 1, y: null }); P.push({ x: x.t, y: x[feld], alt: x.alt }); });
     const W = P.map(p => p.y).filter(v => v != null), o = baseOptions(u);
     o.plugins.legend.display = false; o.interaction = { mode: "nearest", axis: "x", intersect: false };
-    o.plugins.tooltip.callbacks = { title: (it) => it[0] ? new Date(it[0].parsed.x).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "", label: (c) => c.raw.y == null ? null : `${name}: ${fmt(c.raw.y, feld === "temp" ? 1 : 0)} ${u}` };
+    o.plugins.tooltip.callbacks = { title: (it) => it[0] ? new Date(it[0].parsed.x).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "", label: (c) => c.raw.y == null ? null : `${name}: ${fmt(c.raw.y, feld === "temp" ? 1 : 0)} ${u}${c.raw.alt ? " (alter Wert, Sensor sendet nicht)" : ""}` };
     // Zeitachse: erst ab dem ersten Messwert, damit am Anfang nicht alles leer ist
     const t0 = Math.max(von.getTime(), W.length ? Math.min(P[0].x, Date.now() - 36e5) : von.getTime()), span = Date.now() - t0;
     o.scales.x = { type: "linear", min: t0, max: Date.now(), grid: { display: false }, ticks: { color: C.tick, maxRotation: 0, autoSkip: true, maxTicksLimit: 7, callback: (v) => span <= 2 * 864e5 ? hhmm(v) : new Date(v).toLocaleDateString("de-DE", span <= 8 * 864e5 ? { weekday: "short", day: "numeric" } : { day: "numeric", month: "short" }) },
@@ -3172,7 +3181,7 @@
       border: { display: false, dash: (c) => ganz(c) ? [] : [3, 4] },
       grid: { drawTicks: false, color: (c) => ganz(c) ? (dunkel ? "rgba(255,255,255,.26)" : "rgba(0,0,0,.24)") : dunkel ? "rgba(255,255,255,.17)" : "rgba(0,0,0,.17)" },
       ticks: { autoSkip: false, padding: 16, color: (c) => ganz(c) ? (dunkel ? "#f2f2f5" : "#1c1c22") : C.tick, font: (c) => ganz(c) ? { size: 14, weight: "bold" } : { size: 12 }, callback: (v) => voll(v) ? `${fmt(v, 0)} ${u}` : fmt(v, step < 1 ? 1 : 0) } };
-    const F = dunkel ? ["#f0a07c", "#5cc79c", "#86b6f0"] : ["#9a3412", "#1f6b4a", "#1f5fae"], wort = temp ? ["warm", "angenehm", "kühl"] : ["feucht", "angenehm", "trocken"], jetzt = W.at(-1), schrift = getComputedStyle(document.body).fontFamily;
+    const F = dunkel ? ["#f0a07c", "#5cc79c", "#86b6f0"] : ["#9a3412", "#1f6b4a", "#1f5fae"], wort = temp ? ["warm", "angenehm", "kühl"] : ["feucht", "angenehm", "trocken"], jetzt = W.at(-1), stumm = !!P.at(-1)?.alt, schrift = getComputedStyle(document.body).fontFamily;
     const gruen = { id: "seBand",
       beforeDatasetsDraw(ch) { if (!band) return; const { ctx, chartArea: a, scales: { y } } = ch, o1 = y.getPixelForValue(band[1]), o2 = y.getPixelForValue(band[0]);
         ctx.save(); ctx.fillStyle = "rgba(29,158,117,.11)"; ctx.fillRect(a.left, o1, a.right - a.left, o2 - o1);
@@ -3181,9 +3190,9 @@
       afterDatasetsDraw(ch) { const { ctx, chartArea: a, scales: { y } } = ch, py = jetzt == null ? null : y.getPixelForValue(jetzt); ctx.save(); ctx.textBaseline = "middle"; ctx.textAlign = "left";
         if (band) { ctx.font = `600 12px ${schrift}`; const o1 = y.getPixelForValue(band[1]), o2 = y.getPixelForValue(band[0]);
           [[o1 - 13], [o1 + 13], [o2 + 13]].forEach(([q], k) => { if (py != null && Math.abs(py - q) < 19) return; ctx.fillStyle = F[k]; ctx.fillText(wort[k], a.right + 9, q); }); }
-        if (py != null) { const t = `${fmt(jetzt, temp ? 1 : 0)} ${u}`; ctx.font = `700 13px ${schrift}`; const b = ctx.measureText(t).width + 14; ctx.fillStyle = temp ? "#c2410c" : "#1f5fae"; ctx.beginPath(); ctx.roundRect(a.right + 5, py - 12, b, 24, 6); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillText(t, a.right + 12, py + 1); }
+        if (py != null) { const t = `${fmt(jetzt, temp ? 1 : 0)} ${u}`; ctx.font = `700 13px ${schrift}`; const b = ctx.measureText(t).width + 14; ctx.fillStyle = stumm ? "#6b6b76" : temp ? "#c2410c" : "#1f5fae"; ctx.beginPath(); ctx.roundRect(a.right + 5, py - 12, b, 24, 6); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillText(t, a.right + 12, py + 1); }
         ctx.restore(); } };
-    drawChart(id, { type: "line", data: { datasets: [{ label: name, data: P, borderColor: col, backgroundColor: col, borderWidth: 2.5, pointRadius: W.length < 3 ? 4 : 0, pointHoverRadius: 5, tension: 0, spanGaps: false }] }, options: o, plugins: [gruen] });
+    drawChart(id, { type: "line", data: { datasets: [{ label: name, data: P, borderColor: col, backgroundColor: col, borderWidth: 2.5, pointRadius: W.length < 3 ? 4 : 0, pointHoverRadius: 5, tension: 0, spanGaps: false, segment: { borderColor: (c) => c.p1.raw?.alt ? "#8b8fa3" : undefined, borderDash: (c) => c.p1.raw?.alt ? [5, 5] : undefined } }] }, options: o, plugins: [gruen] });
   }
   async function seSpeichern(id, neu) {
     const alt = seD.liste.find(x => x.id === id);
@@ -3708,7 +3717,7 @@
     const kachel = (r) => { const n = haus.geraete.filter(g => g.raum_id === r.id).length, k = sumR(r), alle = n && haus.geraete.filter(g => g.raum_id === r.id).every(g => g.art === "mess");
       return `<button type="button" class="hs-k bg-base-200${hausOffen === r.id ? " on" : ""}" data-hs-open="${r.id}" aria-expanded="${hausOffen === r.id}">
         <span style="font-size:1.4rem;line-height:1">${hsIcon(r)}</span><span class="font-semibold text-sm">${hsEsc(hsRaumName(r))}</span>
-        <span class="text-xs opacity-70">${n} Gerät${n === 1 ? "" : "e"}${n && alle ? " · gemessen" : ""}</span>${seD.liste.filter(x => x.raum?.id === r.id && x.temp != null).map(x => `<span class="text-xs">🌡️ ${fmt(x.temp, 1)} °C${x.hum != null ? ` · ${fmt(x.hum, 0)} %` : ""}</span>`).join("")}
+        <span class="text-xs opacity-70">${n} Gerät${n === 1 ? "" : "e"}${n && alle ? " · gemessen" : ""}</span>${seD.liste.filter(x => x.raum?.id === r.id && x.temp != null).map(x => x.stumm ? `<span class="text-xs warn">🌡️ Sensor sendet nicht</span>` : `<span class="text-xs">🌡️ ${fmt(x.temp, 1)} °C${x.hum != null ? ` · ${fmt(x.hum, 0)} %` : ""}</span>`).join("")}
         <span class="text-lg font-semibold tabular-nums">${fmt(k, 2)} <span class="text-xs font-normal opacity-70">kWh/Tag</span></span>
         <span class="bar"><i style="width:${Math.min(100, k / R * 100)}%"></i></span></button>`; };
     const neu = hausNeuRaum
