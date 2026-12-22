@@ -38,6 +38,17 @@
   .wp-do { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.5rem; padding: .6rem 1rem; border: 1px solid var(--color-base-300); border-radius: .8rem; background: var(--color-base-100); cursor: pointer; } .wp-do:hover { border-color: var(--color-primary); }
   .wp-r { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--color-base-300); } .wp-r:first-of-type { border-top: 0; }
   .wp-fehlt { background: color-mix(in oklab, #EF9F27 14%, var(--color-base-200)); border-radius: 1rem; padding: 1.15rem 1.25rem; }
+  /* Läuft alles? – Zustand der Schnittstellen */
+  .sy-pill { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; border: 0; font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer; color: #fff; background: #5d5d69; } .sy-pill.hidden { display: none; }
+  .sy-pill.sy-ok, .sy-i.sy-ok { background: #1a6f4b; } .sy-pill.sy-err, .sy-i.sy-err { background: #b42324; }
+  .sy-rot { color: color-mix(in oklab, #c22f2e 62%, var(--color-base-content)); }
+  .sy-box { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; padding: 1.15rem 1.35rem; border-radius: 1rem; border: 2px solid #b42324; background: color-mix(in oklab, #c22f2e 10%, var(--color-base-100)); } .sy-box > div { flex: 1 1 18rem; min-width: 0; }
+  .sy-box ol { list-style: decimal; padding-left: 1.4rem; }
+  .sy-l { border: 1px solid var(--color-base-300); border-radius: 1rem; background: var(--color-base-100); overflow: hidden; } .sy-l > div + div { border-top: 1px solid var(--color-base-300); } .sy-l > .sy-err { background: color-mix(in oklab, #c22f2e 10%, var(--color-base-100)); }
+  .sy-z { width: 100%; min-height: 3.75rem; padding: .6rem 1.1rem; display: flex; align-items: center; gap: .9rem; text-align: left; cursor: pointer; }
+  .sy-i { flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #5d5d69; color: #fff; }
+  .sy-n { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1.25rem; }
+  .sy-p { flex: none; opacity: .6; transition: transform .15s; } [aria-expanded="true"] > .sy-p { transform: rotate(90deg); }
   /* Reiter Langzeit */
   .lz-k { text-align: left; border-radius: 1rem; padding: .8rem .95rem; background: var(--color-base-200); border: 2px solid transparent; display: flex; flex-direction: column; gap: .1rem; cursor: pointer; color: inherit; min-width: 0; }
   .lz-k:hover { border-color: color-mix(in oklab, currentColor 20%, transparent); }
@@ -175,6 +186,7 @@
       <div class="text-xl font-bold tracking-tight">WAGAEL</div>
       <div class="hidden sm:block text-sm opacity-60">Linnich</div>
     </div>
+    <button id="syPill" type="button" class="sy-pill hidden xl:order-1" title="Zeigt, ob alle Daten ankommen"></button>
     <div id="tabs" class="contents">
       <nav id="navG" aria-label="Hauptmenü" class="tabs tabs-box tabs-sm sm:tabs-md order-last w-full overflow-x-auto flex-nowrap xl:order-none xl:w-auto xl:mx-auto"></nav>
       <nav id="navS" aria-label="Untermenü" class="order-last w-full flex gap-1 overflow-x-auto xl:justify-center">
@@ -192,7 +204,7 @@
         <a role="button" tabindex="0" class="tab nv-s" data-tab="klima">Klima Halle</a>
       </nav>
     </div>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center justify-end gap-2 max-w-full ml-auto xl:ml-0 xl:order-1">
       <button id="anBtn" class="btn btn-ghost btn-sm btn-square" title="Anzeige anpassen" aria-label="Anzeige anpassen">⚙️</button>
       <span id="faultBadge" class="hidden badge badge-error badge-sm sm:badge-md font-semibold cursor-pointer" title="Fehlercode der Anlage – Details im Reiter Diagnose"></span>
       <span id="lastPoll" class="hidden text-xs sm:text-sm opacity-70 whitespace-nowrap tabular-nums"></span>
@@ -246,6 +258,12 @@
 
 <!-- ===================== ÜBERSICHT ===================== -->
 <section data-panel="overview" class="space-y-4 lg:space-y-6">
+  <div id="syKarte" class="card bg-base-200" style="scroll-margin-top: 9rem">
+    <div class="card-body p-4 sm:p-5 gap-3">
+      <div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="card-title text-xl">Läuft alles?</h2><span id="syZeit" class="text-sm opacity-70"></span></div>
+      <div id="syBody" class="space-y-3"><div class="empty">Wird geprüft …</div></div>
+    </div>
+  </div>
   <div class="card bg-base-200">
     <div class="card-body p-3 sm:p-4 gap-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -964,7 +982,8 @@
   function setMsg(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
-  const APP_VERSION = "2026-12-18c";
+  const SY_ALT = 20 * 6e4, SY_ML_ALT = 3 * 36e5, SY_ML_TAGE = 4;   // „Läuft alles?“: ab wann ein Bereich rot wird
+  const APP_VERSION = "2026-12-22a";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -4094,11 +4113,11 @@
     const dm = (d) => d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
     const dauer = (m) => m == null ? "" : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
     const last = rows[rows.length - 1];
-    $("mlAge").textContent = `Stand ${hm(new Date(last.captured_at))}`;
+    { const t = new Date(last.captured_at); $("mlAge").textContent = `Stand ${t.toDateString() === now.toDateString() ? "" : dm(t) + " "}${hm(t)}`; }
     const geraet = (list) => {
       const r = list[list.length - 1], typ = /dryer|trockner/i.test(r.device_type || "") ? "Trockner" : "Waschmaschine";
-      const icon = typ === "Trockner" ? "🌀" : "🧺", run = r.status_raw === 5;
-      const txt = run ? `läuft · ${r.program || "Programm"}${r.remaining_min != null ? ` · noch ${dauer(r.remaining_min)}` : ""}${r.energy_kwh != null ? ` · bisher ${fmt(r.energy_kwh, 1)} kWh` : ""}`
+      const icon = typ === "Trockner" ? "🌀" : "🧺", alt = now - new Date(r.captured_at) > SY_ML_ALT, run = !alt && r.status_raw === 5;
+      const txt = alt ? `keine Daten seit ${dm(new Date(r.captured_at))} ${hm(new Date(r.captured_at))}` : run ? `läuft · ${r.program || "Programm"}${r.remaining_min != null ? ` · noch ${dauer(r.remaining_min)}` : ""}${r.energy_kwh != null ? ` · bisher ${fmt(r.energy_kwh, 1)} kWh` : ""}`
         : r.status_raw === 7 ? `fertig${r.energy_kwh != null ? ` · ${fmt(r.energy_kwh, 1)} kWh` : ""} – bitte ausräumen`
         : (r.status || "–");
       const warn = r.signal_failure ? ` <span class="so-pill bg-error text-error-content">Störung</span>` : r.signal_info ? ` <span class="so-pill bg-warning text-warning-content">Hinweis am Gerät</span>` : "";
@@ -4325,7 +4344,7 @@
       } else {
         const lz = zaehlbar[zaehlbar.length - 1], hk = zaehlbar.filter(x => istHeute(x.start)).reduce((a, x) => a + x.kwh, 0);
         zeilen.push(`<tr><td>${ic} ${nm}${g.model ? ` <span class="opacity-50 text-xs">${hsEsc(g.model)}</span>` : ""}</td>
-          <td class="opacity-70">${last?.status_raw === 7 ? "fertig" : "aus"}${lz ? ` · zuletzt ${tagKurz(lz.start)} ${hsEsc(lz.program)} ${kwhTxt(lz)} kWh${lz.l ? ` · ${fmt(lz.l, 0)} l` : ""}` : ""}</td>
+          <td class="opacity-70">${!last || Date.now() - new Date(last.captured_at) > SY_ML_ALT ? `keine Daten${last ? " seit " + tagKurz(last.captured_at) : ""}` : last.status_raw === 255 ? "nicht verbunden" : last.status_raw === 7 ? "fertig" : "aus"}${lz ? ` · zuletzt ${tagKurz(lz.start)} ${hsEsc(lz.program)} ${kwhTxt(lz)} kWh${lz.l ? ` · ${fmt(lz.l, 0)} l` : ""}` : ""}</td>
           <td class="text-right">${hk ? (zaehlbar.some(x => x.geschaetzt && istHeute(x.start)) ? "≈ " : "") + fmt(hk, 2) : "–"}</td><td class="text-right opacity-50 text-xs">Miele${ohneMessung ? " + FoxESS" : ""}</td></tr>
           ${progTxt ? `<tr><td colspan="4" class="text-xs opacity-60 pt-0">Programme bisher: ${progTxt}</td></tr>` : ""}`);
       }
@@ -5324,8 +5343,87 @@
     catch (e) { alert(opSummary); }
   });
 
+  // ---------- Läuft alles? Knopf in der Kopfzeile + Karte in der Übersicht ----------
+  // Je Bereich: ok (true / false / null = nicht prüfbar), stand (rechts), info + quelle (aufgeklappt), bei Störung titel, text, tun
+  let syListe = [];
+  const syOffen = new Set(), syVor = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 60 ? `vor ${m} Min.` : m < 2880 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };
+  const syUhr = (t) => { const d = new Date(t); return `${d.toDateString() === new Date().toDateString() ? "heute" : "am " + d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} um ${d.toLocaleTimeString("de-DE", { hour: "numeric", minute: "2-digit" })} Uhr`; };
+  const syDatum = (t) => new Date(t).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  const SY = [
+    { name: "Wärmepumpe und Räume", kurz: "SmartThings", quelle: "Kommt von SmartThings, alle 5 Minuten. Rot nach 20 Minuten ohne Daten.", async pruefen() {
+      const R = await rest("snapshots?select=device_id,device_label,captured_at,error&order=captured_at.desc&limit=60");
+      if (!R.length) throw new Error("keine Daten");
+      const t = Date.parse(R[0].captured_at), G = [...new Map(R.filter(x => t - Date.parse(x.captured_at) < 4 * 6e4).reverse().map(x => [x.device_id, x])).values()], F = G.filter(x => x.error);
+      const wp = F.find(x => /heat ?pump|wärmepumpe|ehs/i.test(x.device_label || "")), alt = Date.now() - t > SY_ALT, s = tokenState;
+      const ab = s && (s.expired_at || (s.expires_at && Date.parse(s.expires_at) < Date.now()));
+      const info = `${F.length ? `${G.length - F.length} von ${G.length} Geräten antworten. Ohne Antwort: ${F.map(x => x.device_label || "?").join(", ")}.` : `Alle ${G.length} Geräte antworten.`} Letzte Abfrage ${syUhr(t)}.`;
+      if (alt) return { ok: false, stand: `letzte Daten ${syVor(t)}`, info: `Letzte Daten ${syUhr(t)}.`, titel: "Wärmepumpe und Räume liefern keine Daten", text: `Letzte Daten ${syUhr(t)}.${ab ? " Der Zugang zu SmartThings ist abgelaufen." : ""}`,
+        tun: ab ? ["Oben rechts auf „Token abgelaufen“ tippen", "Neuen SmartThings-Token eintragen"] : ["10 Minuten warten, oft ist SmartThings nur kurz gestört", "In der SmartThings-App nachsehen, ob die Geräte online sind", "Bleibt es rot: im Fehlerprotokoll nachsehen (Wärmepumpe → Gerät & Service)"] };
+      if (wp || (G.length && F.length === G.length)) return { ok: false, kurz: wp && F.length < G.length ? "Wärmepumpe" : "SmartThings", stand: wp && F.length < G.length ? "Wärmepumpe antwortet nicht" : "kein Gerät antwortet", info, titel: wp && F.length < G.length ? "Die Wärmepumpe antwortet nicht" : "Kein Gerät antwortet", text: "SmartThings ist erreichbar, bekommt aber keine Werte.", tun: ["In der SmartThings-App nachsehen, ob das Gerät online ist", "Wenn nicht: WLAN und das Multi-WLAN-Kit prüfen"] };
+      return { ok: true, stand: F.length ? `${G.length - F.length} von ${G.length} Geräten · ${syVor(t)}` : syVor(t), info };
+    } },
+    { name: "Solar und Akku", kurz: "FoxESS", quelle: "Kommt von FoxESS, alle 5 Minuten. Rot nach 20 Minuten ohne Abfrage oder einer Stunde ohne neue Werte.", async pruefen() {
+      const [x] = await rest("pv_snapshots?select=captured_at,fox_time&order=captured_at.desc&limit=1");
+      if (!x) throw new Error("keine Daten");
+      const t = Date.parse(x.captured_at), f = x.fox_time ? Date.parse(x.fox_time) : t, weg = Date.now() - t > SY_ALT, stumm = Date.now() - f > 36e5;
+      if (weg || stumm) { const z = weg ? t : f; return { ok: false, stand: `letzte Werte ${syVor(z)}`, info: `Letzte Werte ${syUhr(z)}.`, titel: "Solar und Akku liefern keine neuen Werte", text: `Letzte Werte ${syUhr(z)}. ${weg ? "Die Abfrage bei FoxESS klappt nicht." : "FoxESS antwortet, aber die Anlage selbst meldet sich nicht."}`,
+        tun: ["In der FoxESS-App nachsehen, ob dort aktuelle Werte stehen", "Fehlen sie dort auch: WLAN am Wechselrichter prüfen", "Sind sie dort da: im Fehlerprotokoll nachsehen (Wärmepumpe → Gerät & Service)"] }; }
+      return { ok: true, stand: syVor(f), info: `Die Anlage liefert aktuelle Werte, zuletzt ${syUhr(f)}.` };
+    } },
+    { name: "Waschmaschine und Trockner", kurz: "Miele", quelle: `Kommt von Miele. Rot, wenn ein Gerät ${SY_ML_TAGE} Tage nicht verbunden war oder 3 Stunden keine Abfrage ankam.`, async pruefen() {
+      const R = await rest("miele_snapshots?select=captured_at,device_id,device_type,status_raw&order=captured_at.desc&limit=20");
+      if (!R.length) throw new Error("keine Daten");
+      const t = Date.parse(R[0].captured_at), G = [...new Map(R.slice().reverse().map(x => [x.device_id, x])).values()];
+      const letzte = (g, f) => rest(`miele_snapshots?select=captured_at&device_id=eq.${encodeURIComponent(g.device_id)}&status_raw=${f}&order=captured_at.desc&limit=1`).then(([x]) => x ? Date.parse(x.captured_at) : null);
+      const D = await Promise.all(G.map(async g => ({ nm: /dry|trock/i.test(g.device_type || "") ? "Trockner" : /wash|wasch/i.test(g.device_type || "") ? "Waschmaschine" : g.device_type || "Gerät", weg: g.status_raw === 255, da: g.status_raw === 255 ? await letzte(g, "neq.255") : Date.parse(g.captured_at), lauf: await letzte(g, "in.(5,7)") })));
+      D.sort((a, b) => b.nm.localeCompare(a.nm));
+      const info = `Letzte Abfrage ${syUhr(t)}. ${D.map(x => `${x.nm}: ${x.weg ? `nicht verbunden${x.da ? `, zuletzt ${syUhr(x.da)}` : ""}` : "verbunden"}`).join(". ")}.`;
+      if (Date.now() - t > SY_ML_ALT) return { ok: false, stand: `letzte Daten ${syVor(t)}`, info, titel: "Von Miele kommen keine Daten", text: `Letzte Abfrage ${syUhr(t)}. Neue Läufe fehlen seitdem.`, tun: ["Einen Tag abwarten, oft ist nur der Miele-Server gestört", "Bleibt es rot: im Fehlerprotokoll nachsehen (Wärmepumpe → Gerät & Service)"] };
+      const W = D.filter(x => x.weg && (!x.da || Date.now() - x.da > SY_ML_TAGE * 864e5));
+      if (W.length) { const n = W.map(x => x.nm).join(" und "), l = Math.max(...W.map(x => x.lauf || 0)), eins = W.length === 1;
+        return { ok: false, stand: eins && D.length > 1 ? `${n} nicht verbunden` : "nicht verbunden", info, titel: `${n} ${eins ? "ist" : "sind"} nicht verbunden`, text: `${l ? `Letzter Lauf: ${syDatum(l)}. ` : ""}Neue Läufe fehlen, bis ${eins ? "das Gerät" : "die Geräte"} wieder verbunden ${eins ? "ist" : "sind"}.`, tun: ["Gerät einschalten", "In der Miele-App nachsehen, ob es verbunden ist", "Wenn nicht: dort neu mit dem WLAN verbinden"] }; }
+      const aus = D.filter(x => x.weg);
+      return { ok: true, stand: !aus.length ? (D.length === 2 ? "beide verbunden" : "verbunden") : `zuletzt verbunden ${syVor(Math.min(...aus.map(x => x.da)))}`, info: info + (aus.length ? " Das ist normal, solange ein Gerät ausgeschaltet ist." : "") };
+    } },
+    { name: "Nachrichten aufs Handy", kurz: "Telegram", quelle: "Geht über Telegram. Geprüft wird, ob ein Empfänger aktiv ist. Ob wirklich etwas ankommt, zeigt die Testnachricht unter Wärmepumpe → Alarme.", async pruefen() {
+      const n = (await rest("wagael_telegram?select=name,aktiv&order=name")).filter(x => x.aktiv).length;
+      return n ? { ok: true, stand: "bereit", info: `${n} ${n === 1 ? "Empfänger ist" : "Empfänger sind"} aktiv.` }
+        : { ok: false, stand: "kein Empfänger", info: "Kein Empfänger ist aktiv.", titel: "Nachrichten aufs Handy sind aus", text: "Es ist kein Empfänger aktiv. Warnungen kommen deshalb nicht an.", tun: ["Unter Wärmepumpe → Alarme den Empfänger prüfen"] };
+    } },
+    { name: "Auswertung über Nacht", kurz: "Auswertung", quelle: "Läuft jede Nacht. Rot, wenn die Langzeit-Auswertung von gestern fehlt oder der Speicherverlust zwei Nächte ausfällt.", async pruefen() {
+      const [[a], [b]] = await Promise.all([rest("hp_tag?select=tag&order=tag.desc&limit=1"), rest("hp_nacht?select=nacht&order=nacht.desc&limit=1")]);
+      if (!a || !b) throw new Error("keine Daten");
+      const vor = (n) => { const d = new Date(); d.setHours(d.getHours() - 6, d.getMinutes() - 30); d.setDate(d.getDate() - n); return d.toLocaleDateString("sv-SE"); };   // vor 6:30 Uhr zählt noch die Nacht davor
+      const T = a.tag < vor(1), N = b.nacht < vor(1), dt = (x) => new Date(x + "T12:00:00").toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+      const info = `Langzeit berechnet bis ${dt(a.tag)}, Speicherverlust bis zur Nacht auf den ${dt(b.nacht)}.`;
+      return T || N ? { ok: false, stand: `fehlt seit ${dt(T ? a.tag : b.nacht)}`, info, titel: "Die Auswertung über Nacht ist ausgefallen", text: info, tun: ["Bis morgen warten, die Auswertung läuft jede Nacht neu", "Bleibt es rot: Zeitpläne in Supabase prüfen"] } : { ok: true, stand: "aktuell", info };
+    } },
+  ];
+  async function loadSysteme() {
+    await ladeLauf.loadAuto?.catch(() => {});   // Token-Zustand abwarten
+    syListe = await Promise.all(SY.map(async x => { try { return { ...x, ...await x.pruefen() }; } catch (e) { return { ...x, ok: null, stand: "gerade nicht prüfbar", info: "WAGAEL konnte den Zustand nicht abfragen. Beim nächsten Laden wird es wieder versucht." }; } }));
+    $("syZeit").textContent = `geprüft um ${new Date().toLocaleTimeString("de-DE", { hour: "numeric", minute: "2-digit" })} Uhr`;
+    syZeichnen();
+  }
+  const syIcon = (ok) => `<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="${ok ? "m2.5 8.5 3.5 3.5 7.5-8" : ok === false ? "M4 4l8 8M12 4l-8 8" : "M4 8h8"}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
+  function syZeichnen() {
+    const rot = syListe.filter(x => x.ok === false), unk = syListe.filter(x => x.ok === null), st = rot.length ? false : unk.length ? null : true, cls = (ok) => ok ? "sy-ok" : ok === false ? "sy-err" : "";
+    const p = $("syPill"); p.className = `sy-pill ${cls(st)}`;
+    p.innerHTML = syIcon(st) + (rot.length > 1 ? `${rot.length} Probleme` : rot.length ? `${rot[0].kurz} fehlt` : unk.length ? "Nicht prüfbar" : "Alles läuft");
+    const fokus = document.activeElement?.dataset?.sy;
+    $("syBody").innerHTML = rot.map(x => `<div class="sy-box"><div><div class="text-xl font-bold leading-snug sy-rot">${hsEsc(x.titel)}</div><div class="mt-1">${hsEsc(x.text)}</div></div>
+        <div><div class="font-bold">Das kannst du tun</div><ol class="mt-1 space-y-1">${x.tun.map(t => `<li>${hsEsc(t)}</li>`).join("")}</ol></div></div>`).join("")
+      + `<div class="sy-l">${syListe.map((x, i) => `<div class="${cls(x.ok)}"><button type="button" class="sy-z" data-sy="${i}" aria-expanded="${syOffen.has(i)}"><span class="sy-i ${cls(x.ok)}">${syIcon(x.ok)}</span>
+        <span class="sy-n"><span class="font-semibold">${x.name}</span><span class="text-sm ${x.ok === false ? "font-bold sy-rot" : "opacity-75"}">${hsEsc(x.stand)}</span></span>
+        <svg class="sy-p" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m5 2 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+        ${syOffen.has(i) ? `<div class="text-sm pb-3 pr-4 space-y-1" style="padding-left:3.9rem"><div>${hsEsc(x.info)}</div><div class="opacity-75">${hsEsc(x.quelle)}</div></div>` : ""}</div>`).join("")}</div>`;
+    if (fokus != null) document.querySelector(`[data-sy="${fokus}"]`)?.focus({ preventScroll: true });
+  }
+  $("syBody").addEventListener("click", (e) => { const b = e.target.closest("[data-sy]"); if (!b) return; const i = +b.dataset.sy; syOffen.has(i) ? syOffen.delete(i) : syOffen.add(i); syZeichnen(); });
+  $("syPill").addEventListener("click", () => { showTab("overview"); $("syKarte").scrollIntoView({ block: "start" }); });
+
   // Geladen wird nur der offene Reiter (plus Kopfzeile); die anderen beim Öffnen. Werte bleiben 5 Minuten gültig.
-  const LADER = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme, loadLang, loadHand, loadPreise, loadSensoren, loadRaeume };
+  const LADER = { loadTiles, loadEnergy, loadHistory, loadAuto, loadDiagnose, loadMonth, loadCurve, loadBench, loadAnlage, loadState, loadKlima, loadDay, loadAlarms, loadCop, loadLive, loadErrors, loadModeCmp, loadOpt, loadSolar, loadAkku, loadAkkuTechnik, loadHausLive, loadMiele, loadModule, loadHaus, loadTakt, loadLegio, loadVergleich, loadEigeneAlarme, loadLang, loadHand, loadPreise, loadSensoren, loadRaeume, loadSysteme };
   const TAB_LADER = {
     overview: ["loadState", "loadLive", "loadTiles", "loadMiele", "loadMonth", "loadBench"],
     plant: ["loadState", "loadAlarms", "loadAnlage", "loadLegio", "loadHand", "loadEigeneAlarme", "loadLang", "loadCurve", "loadErrors", "loadSensoren"],
@@ -5333,7 +5431,7 @@
     diagnose: ["loadLegio", "loadTakt", "loadDiagnose", "loadCop", "loadModeCmp", "loadVergleich"], opt: ["loadOpt"], config: ["loadAnlage", "loadCurve", "loadBench", "loadSensoren"], raeume: ["loadRaeume"],
     solar: ["loadSolar", "loadAkku", "loadAkkuTechnik", "loadModule"], haus: ["loadHaus", "loadHausLive", "loadSensoren"], klima: ["loadKlima"],
   };
-  const KOPF_LADER = ["loadAuto", "loadPreise"], SPAETER = ["loadAlarms", "loadAnlage"];   // SPAETER: nur für Störungs- und Update-Hinweis oben, hat Zeit
+  const KOPF_LADER = ["loadAuto", "loadPreise", "loadSysteme"], SPAETER = ["loadAlarms", "loadAnlage"];   // SPAETER: nur für Störungs- und Update-Hinweis oben, hat Zeit
   const LADE_GUT = 5 * 60000 - 5000, ladeZeit = {}, ladeLauf = {}, ladeDauer = {};
   let ladeOffen = 0;
   const aktTab = () => document.querySelector("#navS .tab-active")?.dataset.tab || "overview";
@@ -5413,7 +5511,7 @@
     $("appView").classList.toggle("hidden", !loggedIn);
     $("tabs").classList.toggle("invisible", !loggedIn);
     $("autoBadge").classList.toggle("hidden", !loggedIn);
-    if (!loggedIn) $("lastPoll").classList.add("hidden");
+    if (!loggedIn) { $("lastPoll").classList.add("hidden"); $("syPill").classList.add("hidden"); }
     $("userBox").classList.toggle("hidden", !loggedIn);
     $("linksBox").classList.toggle("hidden", !loggedIn);
     if (!loggedIn) return;
