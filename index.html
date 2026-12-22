@@ -978,7 +978,7 @@
 
   // ---------- Fehlerprotokoll: jeden Fehler nach Supabase (wagael_errors) ----------
   const SY_ALT = 20 * 6e4, SY_ML_ALT = 3 * 36e5;   // Schnittstellen: ab wann „offline“ (Miele speichert seltener)
-  const APP_VERSION = "2026-12-22b";
+  const APP_VERSION = "2026-12-22c";
   const erQueue = [], erSent = {};
   const erDevice = () => { const u = navigator.userAgent; const d = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Macintosh/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : "anderes";
     return `${d} · ${/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Browser"} · ${innerWidth}px`; };
@@ -1299,12 +1299,19 @@
 
   // Zählermeldungen der Wärmepumpe (Beginn, Ende, Wh) – Ansicht hp_energy_reports
   function energyReports(fromISO, toISO) { return bereich("rep", fromISO, toISO, () => energyReportsHol(fromISO, toISO), (x, a, b) => x.e >= a - 72e5 && x.s < b); }
-  async function energyReportsHol(fromISO, toISO) {
+  let repFehlt = false;   // true = Ansicht gibt es wirklich nicht; sonst war die Datenbank nur kurz nicht erreichbar
+  async function energyReportsHol(fromISO, toISO, nochmal = true) {
     try {
       const from = new Date(new Date(fromISO).getTime() - 2 * 3600e3).toISOString();   // Fenster, die in den Zeitraum hineinragen
       const r = await restAll(`hp_energy_reports?select=p_start,p_end,wh&p_end=gte.${from}&p_start=lt.${toISO}&order=p_start.asc`);
       return r.map(x => ({ s: new Date(x.p_start).getTime(), e: new Date(x.p_end).getTime(), wh: Number(x.wh) || 0 }));
-    } catch (e) { return null; }   // Ansicht noch nicht angelegt (07_energie_fenster.sql)
+    } catch (e) {
+      repFehlt = /^404|42P01|PGRST205/.test(e.message);   // Ansicht noch nicht angelegt (07_energie_fenster.sql)
+      if (!repFehlt && nochmal) { await new Promise(f => setTimeout(f, 1500)); return energyReportsHol(fromISO, toISO, false); }
+      if (!repFehlt) logError("Zählerfenster: " + e.message, "laden");
+      bereichMerk.splice(0, bereichMerk.length, ...bereichMerk.filter(x => x.art !== "rep"));   // Fehlschlag nicht merken
+      return null;
+    }
   }
   // Verbrauch (Wh) im Zeitraum [a, b]: Zählerfenster anteilig nach Überlappung
   function energyBetween(reps, a, b) {
@@ -4649,7 +4656,7 @@
     const zones = [["🌙 Nacht 22–6 Uhr", (h) => h >= 22 || h < 6], ["🌅 Morgen 6–10 Uhr", (h) => h >= 6 && h < 10], ["☀️ Mittag 10–16 Uhr", (h) => h >= 10 && h < 16], ["🌆 Abend 16–22 Uhr", (h) => h >= 16 && h < 22]];
     $("hZones").innerHTML = zones.map(([n, f]) => { const v = H.filter(d => f(d.h)).reduce((s2, d) => s2 + tot(d), 0);
       return `<tr><td>${n}</td><td class="text-right tabular-nums">${fmt(v / 1000, 2)} kWh</td><td class="text-right">${all ? fmt(v / all * 100, 0) : "–"} %</td></tr>`; }).join("");
-    $("hNote").innerHTML = (reps == null ? `<span class="err font-semibold">⚠ Die Zählerfenster fehlen (Ansicht hp_energy_reports nicht gefunden) – bitte 07_energie_fenster.sql im SQL Editor ausführen. Bis dahin ist die Aufteilung ungenau, vor allem „Bereitschaft“.</span><br>` : "") + `Summe je Stunde gemessen (Stromzähler der Wärmepumpe), Aufteilung nach Laufzeit des Verdichters und Ventilstellung. ` +
+    $("hNote").innerHTML = (reps == null && !repFehlt ? `<span class="warn font-semibold">Die Zählerfenster konnten gerade nicht geladen werden. Bitte in einer Minute neu laden, bis dahin ist die Aufteilung ungenau.</span><br>` : reps == null ? `<span class="err font-semibold">⚠ Die Zählerfenster fehlen (Ansicht hp_energy_reports nicht gefunden) – bitte 07_energie_fenster.sql im SQL Editor ausführen. Bis dahin ist die Aufteilung ungenau, vor allem „Bereitschaft“.</span><br>` : "") + `Summe je Stunde gemessen (Stromzähler der Wärmepumpe), Aufteilung nach Laufzeit des Verdichters und Ventilstellung. ` +
       `<b>Bereitschaft</b> = Verbrauch, während der Verdichter steht (Elektronik, Umwälzpumpe, ggf. Kurbelwannenheizung): ${baseMeas != null ? `gemessen Ø <b>${fmt(baseMeas, 0)} W</b> in ${idleW.length} Zählerfenstern ganz ohne Verdichterlauf${baseMeas > BASE_MAX ? ` – unplausibel hoch, gerechnet mit max. ${BASE_MAX} W, Rest dem Heizen/Warmwasser zugeordnet (Nachlauf von Pumpe/Abtauen)` : ""}` : "angenommen 30 W (noch kein Zählerfenster ganz ohne Verdichterlauf)"}. ` +
       `Zählerstand heute ${fmt(meterWh / 1000, 2)} kWh, Zählerfenster ${fmt(winSum / 1000, 2)} kWh (${wins.length} Fenster${noData ? `, davon ${noData} ohne Gerätedaten` : ""})${scale !== 1 ? ` – auf den Zählerstand abgeglichen (×${fmt(scale, 2)})` : ""}. <span class="opacity-60">[Rechnung v3]</span> ` + `Heizstab = Laufzeit × ${fmt(HS_KW, 1)} kW (Stammdaten „Heizstab-Leistung“, sonst 3 kW). ` +
       (sHS.length ? (hsInCounter ? `Der Zähler <b>enthält</b> den Heizstab (Leistung mit Heizstab Ø ${fmt(pWith, 2)} kW statt ${fmt(pWithout, 2)} kW) – er ist aus der Summe herausgerechnet.`
@@ -5290,7 +5297,7 @@
     const A = to.getTime() - days * 864e5, m = opMetrics(D, A, to.getTime());
     const done = Object.fromEntries((measures || []).map(x => [x.key, x]));
     opData = { D, m, done, days };
-    $("opBase").textContent = `Datenbasis: ${days} Tage · ${D.rows.filter(r => r.t >= A).length} Messpunkte · Ø außen ${fmt(m.out, 1)} °C · Strompreis ${fmt(D.price * 100, 0)} ct/kWh${D.reps == null ? " · ⚠ Zählerfenster fehlen (07_energie_fenster.sql)" : ""}`;
+    $("opBase").textContent = `Datenbasis: ${days} Tage · ${D.rows.filter(r => r.t >= A).length} Messpunkte · Ø außen ${fmt(m.out, 1)} °C · Strompreis ${fmt(D.price * 100, 0)} ct/kWh${D.reps == null ? repFehlt ? " · ⚠ Zählerfenster fehlen (07_energie_fenster.sql)" : " · Zählerfenster gerade nicht ladbar, bitte neu laden" : ""}`;
     const recs = OP_RULES.filter(r => { try { return r.test(m, D); } catch (e) { return false; } }).map(r => ({ ...r, k: Math.max(0, r.kwh(m, D) || 0) }));
     const tot = recs.filter(r => !done[r.key]).reduce((s2, r) => s2 + r.k, 0);
     $("opTiles").innerHTML = [
